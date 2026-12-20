@@ -289,6 +289,7 @@ dialog .ic{padding:16px}
  <h2>Mimar denetimi</h2>
  <div class="kart" id="mimarNot"></div>
  <div id="bulgular"></div>
+ <details class="kart" id="maliyetKart" open><summary>💰 Yaklaşık maliyet (sarıçam esaslı)</summary><div class="ic" id="maliyetIc"></div></details>
  <details class="kart" id="muhKart"><summary>📐 Mühendislik hesapları (dayanım, ömür, sulama)</summary><div class="ic" id="muhIc"></div></details>
 </section>
 
@@ -346,7 +347,7 @@ dialog .ic{padding:16px}
 
 <script>
 'use strict';
-const APP_VERSION = '2026.11.24-1';
+const APP_VERSION = '2026.12.20-1';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=(x,d=1)=>Number.isFinite(+x)?(+x).toLocaleString('tr-TR',{maximumFractionDigits:d,minimumFractionDigits:0}):'—';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1623,7 +1624,7 @@ $('#btnDondur').onclick=()=>{const g=st.gruplar[yer.secili];if(!g)return;g.yon=g
 /* ---------- Denetim sekmesi ---------- */
 function raporGizli(){if(!Array.isArray(st.raporGizli))st.raporGizli=[];return st.raporGizli}
 function raporBulgulari(){const gz=raporGizli();return H.sorun.filter(b=>b.sev!=='ok'&&!gz.includes(b.baslik))}
-function denetimCiz(){$('#muhIc').innerHTML=muhHTML(st,H)||'<p class="not">Hesaplanacak yeni kasa ya da damla sulama yok.</p>';const gz=raporGizli(),gizliSay=H.sorun.filter(b=>b.sev!=='ok'&&gz.includes(b.baslik)).length;
+function denetimCiz(){$('#maliyetIc').innerHTML=maliyetHTML()||'<p class="not">Maliyet için önce yeni kasa ekleyin.</p>';$('#muhIc').innerHTML=muhHTML(st,H)||'<p class="not">Hesaplanacak yeni kasa ya da damla sulama yok.</p>';const gz=raporGizli(),gizliSay=H.sorun.filter(b=>b.sev!=='ok'&&gz.includes(b.baslik)).length;
  $('#mimarNot').innerHTML=mimarNotu(st,H)+(gizliSay?`<br><span class="not">${gizliSay} bulgu raporda gösterilmeyecek olarak işaretli.</span>`:'');
  const sira={kritik:0,uyari:1,ok:2},Bs=H.sorun.slice().sort((a,b)=>sira[a.sev]-sira[b.sev]),kart=b=>{const gizli=b.sev!=='ok'&&gz.includes(b.baslik);return`<div class="bulgu ${b.sev}${gizli?' gizli':''}"><b>${b.sev==='kritik'?'⛔ ':b.sev==='uyari'?'⚠️ ':'✓ '}${b.baslik}</b><p>${b.mesaj}</p>${b.oneri?`<p class="on">→ ${b.oneri}</p>`:''}${b.sev!=='ok'?`<label class="gizleKut"><input type="checkbox" data-gizle="${esc(b.baslik)}"${gizli?' checked':''}> Raporda gösterme</label>`:''}</div>`};
  const sorunlu=Bs.filter(b=>b.sev!=='ok'),uygun=Bs.filter(b=>b.sev==='ok');
@@ -1641,6 +1642,7 @@ function raporCiz(){const o=H.top,M=st.meta,S=st.sulama,T=st.toprak;
  <h2>Özet</h2><p>${mimarNotu(st,H,raporBulgulari())}</p>
  <h2>Kasa grupları</h2><table><tr><th>Grup</th><th>Durum</th><th class="s">Adet</th><th>Şekil · dış ölçü (cm)</th><th>Malzeme</th><th>MK</th><th>Uzanım</th><th class="s">Ekim m²</th></tr>${H.gr.map(G=>{const ys=yonSapma(st,G.g);return`<tr><td>${G.kod} · ${esc(G.g.ad)}</td><td>${G.g.durum==='yeni'?'Yeni':'Mevcut'}</td><td class="s">${G.n} (${G.sira}×${G.sut})</td><td>${G.k.sekil} · ${fmt(G.k.L)}×${fmt(G.k.W)}×${fmt(G.k.Hr)}${G.k.sekil!=='I'?` (kol ${fmt(G.k.W2)}×${fmt(G.k.K)})`:''}</td><td>${MALZ[G.g.malzeme].ad}</td><td>${G.k.mk==='yok'?'—':G.k.mk==='ic'?'İçte':'Ek'}</td><td>${yonAdi(ys.bearing)}</td><td class="s">${fmt(G.area*G.n,1)}</td></tr>`}).join('')}</table>
  <h2>Denetim bulguları</h2>${kr.length?`<table><tr><th>Düzey</th><th>Bulgu</th><th>Öneri</th></tr>${kr.map(b=>`<tr><td>${b.sev==='kritik'?'Kritik':'Uyarı'}</td><td><b>${b.baslik}</b><br>${b.mesaj}</td><td>${b.oneri}</td></tr>`).join('')}</table>`:'<p>Kritik sorun ya da uyarı yok.</p>'}
+ ${(()=>{const m=maliyetHTML(true);return m?m.replace('<h3>Yaklaşık maliyet</h3>','<h2>Yaklaşık maliyet (sarıçam esaslı)</h2>'):''})()}
  ${M.not?`<h2>Notlar</h2><p>${esc(M.not).replace(/\n/g,'<br>')}</p>`:''}</div>`;
  r+=`<div class="sayfa">${antet('Vaziyet planı')}<h2>Vaziyet planı</h2><div class="cizim">${svgPlan(st,H,'plan')}</div><p style="font-size:11px">Kahverengi: yeni kasa · gri kesikli: mevcut kasa · koyu mavi: ana hat · açık mavi: Ø16 iniş/dağıtım · mavi: damlalı boru · turuncu: grup vanası · S: su kaynağı. Kasa ölçüleri cm, konumlar alanın sol üst köşesinden m.</p></div>`;
  H.gr.filter(G=>G.parca.length).forEach(G=>{const k=G.k,yeni=G.g.durum==='yeni';
@@ -2113,7 +2115,8 @@ $('#ihPaylas').hidden=!paylasilir();
 /* ---------- Piyasa fiyatları (ajan araştırması, internet perakende, KDV dahil) ---------- */
 const PIYASA_TARIH='22.11.2026';
 const PIYASA={
- kereste:{f:13010,b:'m³',ad:'Silinmiş Sibirya çam kereste 5×15 — m³ fiyatı',kaynak:'karekod.org (Kereste Fiyatları 2026)',url:'https://www.karekod.org/blog/kereste-fiyatlari/',not:'Toptan m³ fiyatı, emprenyesiz. Emprenyeli malda ve tek tek parça alımında fiyat daha yüksek olur.'},
+ kereste:{f:12825,alt:10582,ust:15068,kdvHaric:true,b:'m³',ad:'Sarıçam kereste, II. sınıf inşaatlık — m³ (ÇŞB rayicine göre karşılaştırmalı piyasa aralığı 10.582–15.068 TL/m³, 14.12.2026)',kaynak:'Merek Yapı Mimari — kereste fiyat rehberi (ÇŞB rayiç karşılaştırmalı)',url:'https://merekyapimimari.com/en/yapi-malzemeleri-fiyatlari/kereste-fiyatlari/',not:'KDV hariç kabul edildi. Emprenye (vakum-basınç) ve kesim firesi hesapta ayrıca eklenir; Ankara depo fiyatı ±%15 farklı olabilir.'},
+ kereste2:{f:11000,b:'m³',ad:'Sarıçam tahta 5×10 ve 10×10, 3–4 m — 11.000 TL/m³',kaynak:'insaatlikkereste.com.tr (2026 kereste fiyatları)',url:'https://insaatlikkereste.com.tr/2026-kereste-fiyatlari/',not:'Karşılaştırma için; hesapta kullanılmadı.'},
  kontrplak:{f:1659,b:'m²',ad:'Sveza filmli plywood 18 mm, 125×250 cm = 5.185,35 TL',kaynak:'n11',url:'https://www.n11.com/arama?m=Sveza'},
  kosebent:{f:109.9,b:'adet',ad:'Ermo asimetrik köşebent 40×80×120 mm',kaynak:'Koçtaş',url:'https://www.koctas.com.tr/ermo-kosebent-asimetrik-90-derece/p/1000038816',not:'Projedeki ölçü bulunamadı; en yakın ürün.'},
  kosebentK:{f:79.99,b:'adet',ad:'Ermo asimetrik köşebent 30×40×80 mm',kaynak:'Koçtaş',url:'https://www.koctas.com.tr/ermo-kosebent-asimetrik-90-derece/p/1000064164',not:'Küçük köşebent için en yakın ürün.'},
@@ -2127,12 +2130,13 @@ const PIYASA={
  perlit:{f:13000,b:'m³',ad:'Tarım perliti 50 L = 650 TL',kaynak:'Koçtaş',url:'https://www.koctas.com.tr/diger-tarim-perliti-50-litre/p/5003178672'},
  gubre:{f:3675,b:'m³',ad:'Yanmış elenmiş hayvan gübresi 40 L = 147 TL',kaynak:'Trendyol',url:'https://www.trendyol.com/700-800-ml-gubre-x-c105625-a43-vgroup-27'}
 };
-const PIYASA_ISCILIK={usta:344.80,yrd:255.82,kaynak:'ÇŞB 2026 Haziran rayiç listesi',url:'https://webdosya.csb.gov.tr/v2/yfk/2026/06/n-aat-Rayi-ler-2026-Haziran-20260605134725.pdf'};
+const KERESTE={tarih:'14.12.2026',fire:0.08,emp:{UC4:[1.25,1.35,1.45],UC3:[1.15,1.25,1.35],yok:[1,1,1]}};
+const PIYASA_ISCILIK={usta:344.80,yrd:255.82,duz:228.01,kaynak:'ÇŞB 2026 Haziran rayiç listesi',url:'https://webdosya.csb.gov.tr/v2/yfk/2026/06/n-aat-Rayi-ler-2026-Haziran-20260605134725.pdf'};
 const sayiTR=s=>parseFloat(String(s).replace(',','.'));
 function piyasaFiyat(k){const ad=k.kalem,mk=malzAnahtar(ad),txt=ad+' '+k.olcu;
  const kesit=()=>{const m=txt.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*cm/);if(!m)return null;const kalan=txt.replace(m[0],' '),l=kalan.match(/(\d+(?:[.,]\d+)?)\s*cm/);if(!l)return null;return sayiTR(m[1])*sayiTR(m[2])*sayiTR(l[1])/1e6};
  let ref=null,carp=null,hesap='';
- if(['tahta','dikme','takoz'].includes(mk)||(mk==='gergi'&&/çıta/i.test(ad))){if(/alümin|kompozit/i.test(ad))return null;const v=kesit();if(!v)return null;ref=PIYASA.kereste;carp=v;hesap=`${fmt(v,4)} m³ × ${fmt(ref.f,0)} TL/m³`}
+ let agac=false;if(['tahta','dikme','takoz'].includes(mk)||(mk==='gergi'&&/çıta/i.test(ad))){if(/alümin|kompozit/i.test(ad))return null;const v=kesit();if(!v)return null;ref=PIYASA.kereste;agac=true;const e=KERESTE.emp[st.toprak.emp||'UC4']||KERESTE.emp.UC4;carp=v*(1+KERESTE.fire)*e[1];hesap=`${fmt(v,4)} m³ × %${fmt(KERESTE.fire*100)} fire × emprenye ${fmt(e[1],2)} × ${fmt(ref.f,0)} TL/m³ + KDV (sarıçam)`}
  else if(mk==='kontrplak'){const m=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*cm/);if(!m)return null;const a=sayiTR(m[1])*sayiTR(m[2])/1e4;ref=PIYASA.kontrplak;carp=a;hesap=`${fmt(a,2)} m² × ${fmt(ref.f,0)} TL/m²`}
  else if(mk==='tel'){const m=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*m²/),m2=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*m\b/);if(!m&&!m2)return null;const a=m?sayiTR(m[1]):sayiTR(m2[1])*sayiTR(m2[2]);ref=PIYASA.tel;carp=a;hesap=`${fmt(a,2)} m² × ${fmt(ref.f,2)} TL/m²`}
  else if(mk==='vida'){const m=txt.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+)\s*mm/);if(!m||+m[2]<80)return null;ref=PIYASA.vida;carp=1;hesap=`${fmt(ref.f,2)} TL/adet`}
@@ -2140,7 +2144,41 @@ function piyasaFiyat(k){const ad=k.kalem,mk=malzAnahtar(ad),txt=ad+' '+k.olcu;
  else if(mk==='kosebent'&&/60×60|30×40/.test(ad)){ref=PIYASA.kosebentK;carp=1;hesap=`${fmt(ref.f,2)} TL/adet`}
  else if(PIYASA[mk]){ref=PIYASA[mk];if(ref.b==='m³'){if(k.birim!=='m³')return null}else if(ref.b==='m'){if(k.birim!=='m')return null}else if(!/^(adet|takım)$/.test(k.birim))return null;carp=1;hesap=`${fmt(ref.f,2)} TL/${ref.b}`}
  if(!ref||!(carp>0))return null;
- const kdv=n0(ihaleAyar().kdv,20),dahil=ref.f*carp;return{ref,dahil,haric:dahil/(1+kdv/100),hesap}}
+ const kdv=n0(ihaleAyar().kdv,20),dahil=ref.f*carp*(ref.kdvHaric?1+kdv/100:1);let alt=dahil*0.85,ust=dahil*1.2;
+ if(agac){const e=KERESTE.emp[st.toprak.emp||'UC4']||KERESTE.emp.UC4;alt=dahil*(ref.alt/ref.f)*(e[0]/e[1]);ust=dahil*(ref.ust/ref.f)*(e[2]/e[1])}
+ return{ref,dahil,haric:dahil/(1+kdv/100),hesap,alt,ust,agac}}
+function iscilikTahmin(k){const I=PIYASA_ISCILIK,yeni=H.gr.filter(G=>G.g.durum==='yeni');
+ if(/^Kasa kurulumu/.test(k.kalem)){const n=yeni.reduce((a,G)=>a+G.beds.length,0)||1,cevre=yeni.reduce((a,G)=>a+G.beds.length*2*(G.k.Ls+G.k.Vs)/100,0)/n,sa=1+0.35*cevre;return{tl:k.miktar*sa*(I.usta+I.yrd),not:`kasa başı ≈ ${fmt(sa,1)} sa usta + ${fmt(sa,1)} sa usta yardımcısı`}}
+ if(/Damla sulama sisteminin kurulumu/.test(k.kalem)){const n=H.gr.filter(G=>G.d).reduce((a,G)=>a+G.beds.length,0),sa=3+0.3*n;return{tl:sa*(I.usta+I.yrd),not:`≈ ${fmt(sa,1)} sa usta + ${fmt(sa,1)} sa yardımcı`}}
+ if(/Karışımın hazırlanması/.test(k.kalem)){const sa=2*k.miktar;return{tl:sa*I.duz,not:`≈ ${fmt(sa,1)} sa düz işçi (m³ başına 2 sa, el ile)`}}
+ return null}
+// Kaynak bulunamayan kalemler için tahmini birim fiyatlar (KDV dahil, Aralık 2026, ±%35) — yalnız yaklaşık maliyet özetinde kullanılır
+const TAHMINI=[[/L profil.*100×100×3/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*500:null}],
+ [/delikli lama 40×3/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*120:null}],[/lama 30×2/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*70:null}],
+ [/köşe kapağı/i,()=>60],[/vida.*5×(40|50)|vidası 5×(40|50)/i,()=>3],[/vida/i,()=>3],[/EPDM.*100 mm/i,()=>90],[/EPDM.*40 mm/i,()=>45],
+ [/jeotekstil/i,k=>{const m=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*m\s*×\s*(\d+(?:[.,]\d+)?)\s*m/);return k.birim==='m²'?35:m?sayiTR(m[1])*sayiTR(m[2])*35:null}],
+ [/menteşe/i,()=>60],[/PE ana boru Ø16/i,()=>9],[/PE ana boru Ø20/i,()=>14],[/PE ana boru Ø25/i,()=>20],[/PE ana boru Ø32/i,()=>30],[/kör boru/i,()=>7],
+ [/Başlangıç conta/i,()=>12],[/Duvar geçiş contası/i,()=>10],[/koruge/i,()=>12],[/Ø16 T\b/,()=>6],[/Ø16 son tapa/i,()=>4],[/Ø(20|25|32) T\b/,()=>15],[/Ø(20|25|32) dirsek/i,()=>15],[/Ø(20|25|32) son tapa/i,()=>10],
+ [/küresel vana/i,()=>120],[/Musluk adaptörü/i,()=>150],[/basınç düşürücü|regülatör/i,()=>450],[/sabitleme kazığı/i,()=>3],[/Bahçe toprağı/i,()=>1500],[/kompost/i,()=>3000],[/Pomza/i,()=>2500],[/Kum\b/i,()=>1200],[/Drenaj katmanı/i,()=>600],[/çakıl/i,()=>900]];
+function tahminiFiyat(k){for(const[r,f]of TAHMINI)if(r.test(k.kalem)){const v=f(k);if(v>0&&(k.birim!=='m³'||/toprağı|kompost|Pomza|Kum|Drenaj|çakıl/i.test(k.kalem)))return v}return null}
+function maliyetOzet(){const K=metrajKalemleri(),kdv=n0(ihaleAyar().kdv,20),KAT=['Kereste (sarıçam, emprenyeli)','Bağlantı, metal ve örtü','Damla sulama','Toprak karışımı'],T={};KAT.forEach(a=>T[a]={tl:0,alt:0,ust:0,n:0});
+ const fiyatsiz=[],isc=[],tahmini=[];let m3=0;
+ K.forEach(k=>{const p=piyasaFiyat(k);if(p){const c=p.agac?KAT[0]:/^B/.test(k.bolum)?KAT[2]:/^C/.test(k.bolum)?KAT[3]:KAT[1],t=T[c];t.tl+=p.dahil*k.miktar;t.alt+=p.alt*k.miktar;t.ust+=p.ust*k.miktar;t.n++;
+   if(p.agac){const m=(k.kalem+' '+k.olcu).match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*cm/),l=(k.kalem+' '+k.olcu).replace(m?m[0]:'',' ').match(/(\d+(?:[.,]\d+)?)\s*cm/);if(m&&l)m3+=sayiTR(m[1])*sayiTR(m[2])*sayiTR(l[1])/1e6*k.miktar}return}
+  const i=iscilikTahmin(k);if(i){isc.push({ad:k.kalem,tl:i.tl,not:i.not});return}const tf=tahminiFiyat(k);if(tf){const c=/^B/.test(k.bolum)?KAT[2]:/^C/.test(k.bolum)?KAT[3]:KAT[1],t=T[c],v=tf*k.miktar;t.tl+=v;t.alt+=v*0.65;t.ust+=v*1.35;t.n++;t.tah=(t.tah||0)+v;tahmini.push(k);return}fiyatsiz.push(k)});
+ const mal=KAT.reduce((a,c)=>a+T[c].tl,0),malA=KAT.reduce((a,c)=>a+T[c].alt,0),malU=KAT.reduce((a,c)=>a+T[c].ust,0),iscT=isc.reduce((a,x)=>a+x.tl,0);
+ const kasa=H.gr.filter(G=>G.g.durum==='yeni').reduce((a,G)=>a+G.beds.length,0);
+ return{T,KAT,mal,malA,malU,isc,iscT,iscA:iscT*0.7,iscU:iscT*1.3,top:mal+iscT,topA:malA+iscT*0.7,topU:malU+iscT*1.3,fiyatsiz,m3:m3*(1+KERESTE.fire),kasa,kdv,tahmini}}
+function maliyetHTML(rapor){const M=maliyetOzet();if(!M.mal&&!M.iscT)return'';const r=x=>fmt(Math.round(x/100)*100,0),satir=(a,t)=>`<tr><td>${a}</td><td class="s">${r(t.tl)}</td><td class="s"><small>${r(t.alt)}–${r(t.ust)}</small></td></tr>`;
+ const e=st.toprak.emp||'UC4';
+ return`${rapor?'<h3>Yaklaşık maliyet</h3>':''}<p style="margin:0 0 6px"><b style="font-size:1.15em">≈ ${r(M.top)} TL</b> <span class="not">(olası aralık ${r(M.topA)} – ${r(M.topU)} TL)</span>${M.kasa?`<br><span class="not">Yeni kasa başına ≈ ${r(M.top/M.kasa)} TL</span>`:''}</p>
+ <div class="tablo"><table><tr><th>Kalem grubu</th><th class="s">Tahmin (TL)</th><th class="s">Aralık</th></tr>
+ ${M.KAT.filter(c=>M.T[c].n).map(c=>satir(c+(c===M.KAT[0]&&M.m3?` <small class="not">· ${fmt(M.m3,2)} m³ (fire dahil)</small>`:''),M.T[c])).join('')}
+ <tr><td><b>Malzeme toplamı</b> <small class="not">(KDV %${fmt(M.kdv)} dahil)</small></td><td class="s"><b>${r(M.mal)}</b></td><td class="s"><small>${r(M.malA)}–${r(M.malU)}</small></td></tr>
+ ${M.isc.map(x=>`<tr><td>${/^Kasa kurulumu/.test(x.ad)?'Kasa kurulumu işçiliği':/Damla sulama/.test(x.ad)?'Sulama kurulumu ve testi':/Karışım/.test(x.ad)?'Toprak karışımı hazırlama ve serme':esc(x.ad)} <small class="not">· ${esc(x.not)}</small></td><td class="s">${r(x.tl)}</td><td class="s"><small>${r(x.tl*0.7)}–${r(x.tl*1.3)}</small></td></tr>`).join('')}
+ ${M.iscT?`<tr><td><b>İşçilik toplamı</b> <small class="not">(ÇŞB rayiç, KDV ve yüklenici kârı hariç)</small></td><td class="s"><b>${r(M.iscT)}</b></td><td class="s"><small>${r(M.iscA)}–${r(M.iscU)}</small></td></tr>`:''}
+ <tr><td><b>Genel toplam</b></td><td class="s"><b>${r(M.top)}</b></td><td class="s"><b><small>${r(M.topA)}–${r(M.topU)}</small></b></td></tr></table></div>
+ <p class="not" style="margin:6px 0 0">Kereste: <b>sarıçam II. sınıf ${fmt(PIYASA.kereste.f,0)} TL/m³</b> + KDV (piyasa aralığı ${fmt(PIYASA.kereste.alt,0)}–${fmt(PIYASA.kereste.ust,0)} TL/m³, ${KERESTE.tarih}), %${fmt(KERESTE.fire*100)} kesim firesi, ${e==='yok'?'emprenyesiz':`${e} vakum-basınç emprenye için ×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[1],2)} (×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[0],2)}–${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[2],2)})`}. Diğer malzemeler ${PIYASA_TARIH} perakende referansı, −%15/+%20 aralıkla. ${M.tahmini.length?`Kaynağı bulunamayan ${M.tahmini.length} kalem (galvaniz profil/lama, vida, EPDM, sulama ek parçaları, toprak bileşenleri vb.) tahmini birim fiyatla, ±%35 aralıkla eklendi; bu kalemlerin malzeme toplamındaki payı %${fmt(M.KAT.reduce((a,c)=>a+(M.T[c].tah||0),0)/Math.max(1,M.mal)*100,0)}. `:''}Hassasiyet yaklaşık <b>±%20–25</b>: kesin bedel için 3 firmadan teklif alın.${M.fiyatsiz.length?` <b>${M.fiyatsiz.length} kalem fiyatsız, toplama girmedi</b>: ${M.fiyatsiz.slice(0,4).map(k=>esc(k.kalem)).join(', ')}${M.fiyatsiz.length>4?'…':''}.`:''}</p>`}
 const aramaLink=(site,q)=>({akakce:`https://www.akakce.com/arama/?q=${encodeURIComponent(q)}`,cimri:`https://www.cimri.com/arama?q=${encodeURIComponent(q)}`,google:`https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`})[site];
 const aramaMetni=k=>(k.kalem.replace(/^(Malzeme kasası|Vana bölmesi)\s*·\s*/,'')+' '+(k.olcu||'').replace(/·.*$/,'')).replace(/\s+/g,' ').trim();
 function piyasaCiz(){const K=metrajKalemleri(),I=ihaleAyar(),kdv=n0(I.kdv,20);let say=0,top=0;const kay=[];
@@ -2211,6 +2249,7 @@ const trN=s=>String(s??'').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]
 const DUR=new Set('ne nedir neden niye kac kadar nerede nereye nasil mi mu icin ve ile bir bu su o olan var hangi lazim gerekir gerek midir mudur'.split(' '));
 const SORGU_TUR={soz:['📖','Nedir?'],ozet:['📊','Proje özeti'],parca:['🔩','Malzeme'],sulama:['💧','Sulama malzemesi'],hesap:['📐','Dayanım hesabı'],omur:['⏳','Ömür'],bulgu:['⚠️','Denetim bulguları'],montaj:['🛠️','Kurulum adımları']};
 function sorguDizin(){const D=[],ek=(tur,baslik,metin,o={})=>D.push({tur,baslik,metin:String(metin||'').replace(/<[^>]+>/g,''),...o}),o=H.top;
+ try{const M=maliyetOzet();if(M.top>0)ek('ozet','Yaklaşık maliyet (sarıçam esaslı)',`≈ ${fmt(Math.round(M.top/100)*100,0)} TL, aralık ${fmt(Math.round(M.topA/100)*100,0)}–${fmt(Math.round(M.topU/100)*100,0)} TL; malzeme ${fmt(Math.round(M.mal/100)*100,0)} TL (KDV dahil), işçilik ${fmt(Math.round(M.iscT/100)*100,0)} TL; kereste ${fmt(M.m3,2)} m³ sarıçam fiyat bedel tutar`,{git:'denetim'})}catch(e){}
  ek('ozet','Proje özeti',`${o.kasa} kasa (${o.kasaYeni} yeni) · ekim alanı ${fmt(o.ekim,1)} m² · toprak karışımı ${fmt(o.mixL/1000,2)} m³ · damla debisi ${fmt(o.Q,0)} L/sa${o.bolge>1?` · ${o.bolge} sulama bölgesi`:''}`,{git:'girdi'});
  H.gr.forEach(G=>{const a=`${G.kod} grubu`;
   (G.parca||[]).forEach(p=>ek('parca',p.kalem,`${a} · ${p.olcu||''} · ${fmt(p.adet,2)} ${p.birim}${p.not?' · '+p.not:''}`,{git:'rapor',malz:p.kalem}));

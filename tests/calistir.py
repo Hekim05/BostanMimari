@@ -272,6 +272,19 @@ async def denetim_sirasi(pg):
     assert r['ilk'] and 'ok' not in r['ilk'].split() and not r['muhAcik'] and r['ok'] > 0, r
 
 @test
+async def maliyet_saricam(pg):
+    r = await pg.evaluate("""()=>{const p=bosProje();p.gruplar=[yeniGrup(0,{L:300,W:120,H:45,x:1,y:1,sutun:3,sira:2})];p.alan={...p.alan,en:18,boy:10};projeEkle(p);
+      const a=maliyetOzet();st.toprak.emp='yok';const b=maliyetOzet();st.toprak.emp='UC4';
+      const k=metrajKalemleri().find(k=>/Boyuna yan tahta/.test(k.kalem)),f=piyasaFiyat(k);
+      sekme('denetim');sekme('rapor');return{top:a.top,alt:a.topA,ust:a.topU,ker:a.T[a.KAT[0]].tl,kerYok:b.T[b.KAT[0]].tl,m3:a.m3,tahta:f.dahil,fiyatsiz:a.fiyatsiz.length,
+        den:$('#maliyetIc').innerText.includes('sarıçam'),rap:$('#rapor').innerText.includes('Yaklaşık maliyet'),nan:/NaN|undefined/.test($('#maliyetIc').innerText),sorgu:sorgula('maliyet')[0].baslik}}""")
+    # 300 cm 5×15 tahta: 0,0225 m³ × 1,08 × 1,35 × 12.825 × 1,2 ≈ 505 TL
+    assert abs(r['tahta'] - 0.0225*1.08*1.35*12825*1.2) < 1, r
+    assert r['alt'] < r['top'] < r['ust'] and r['ker'] > r['kerYok'] * 1.3, r
+    assert 1.4 < r['m3'] < 1.8 and r['fiyatsiz'] == 0, r
+    assert r['den'] and r['rap'] and not r['nan'] and 'maliyet' in r['sorgu'], r
+
+@test
 async def sorgu(pg):
     await pg.evaluate(ORNEK); await pg.wait_for_timeout(300)
     r = await pg.evaluate("""()=>({v:sorgula('vida kaç adet')[0],e:sorgula('EPDM nedir')[0],k:sorgula('kış').map(x=>x.baslik),y:sorgula('xyzq').length})""")
@@ -326,7 +339,7 @@ async def main():
         time.sleep(0.8); url = f'http://127.0.0.1:{port}/'
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for t in [surum_eslesmesi, acilis_ve_calismalar, hesap_tutarliligi, dis_kose_l_profil, kasa_dayanimi, damla_hidroligi, malzeme_eslesmesi, metin_pdf, hazirlik_klasoru, ara_dikme_lamasi, yerlesim_mesafe, sulama_hatlari, gergi_secenegi, ortak_olcu, grup_belirleme, hizalama, geri_al_ve_oto, sinira_hizala, aci_esitle, ana_hat_agaci, sulama_en_az, alana_sigdir, denetim_sirasi, sorgu, sulama_detayi, esitleme]:
+            for t in [surum_eslesmesi, acilis_ve_calismalar, hesap_tutarliligi, dis_kose_l_profil, kasa_dayanimi, damla_hidroligi, malzeme_eslesmesi, metin_pdf, hazirlik_klasoru, ara_dikme_lamasi, yerlesim_mesafe, sulama_hatlari, gergi_secenegi, ortak_olcu, grup_belirleme, hizalama, geri_al_ve_oto, sinira_hizala, aci_esitle, ana_hat_agaci, sulama_en_az, alana_sigdir, denetim_sirasi, maliyet_saricam, sorgu, sulama_detayi, esitleme]:
                 ctx = await b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, accept_downloads=True)
                 await t(ctx, url); await ctx.close()
             await b.close()
