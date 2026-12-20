@@ -1,4 +1,4 @@
-const VERSION = '2026.12.20-1';
+const VERSION = '2026.12.20-3';
 const CACHE = 'app-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = [

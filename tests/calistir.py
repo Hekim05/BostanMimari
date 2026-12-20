@@ -285,6 +285,21 @@ async def maliyet_saricam(pg):
     assert r['den'] and r['rap'] and not r['nan'] and 'maliyet' in r['sorgu'], r
 
 @test
+async def denetim_duzeltmeleri(pg):
+    r = await pg.evaluate("""()=>{const R={};const P=(gr,ek)=>{const p=bosProje();p.meta.ortakOlcu='hayir';p.alan={...p.alan,en:40,boy:30};Object.assign(p.sulama,ek||{});p.gruplar=gr;projeEkle(p)};
+      P([yeniGrup(0,{L:300,W:120,H:45,x:1,y:1,sutun:3,sira:2})],{basinc:2});const h=H.hid.tas.gr[0];R.sure=Math.round(h.sure5);sekme('rapor');R.rap=/5 mm[^]*?\\b13 dk/.test($('#rapor').innerText)||$('#rapor').innerText.includes(R.sure+' dk');
+      R.epdm=[...$('#rapor').querySelectorAll('td')].some(t=>t.innerText.trim()==='3,5 m');
+      P([yeniGrup(0,{L:300,W:120,H:45,x:1,y:1,sutun:3,sira:2,durum:'mevcut',aralik:30})]);R.mevcut=H.sorun.some(b=>b.sev==='kritik'&&/kasalar arası 30/.test(b.baslik));
+      P([yeniGrup(0,{L:300,W:120,H:45,x:1,y:1,sutun:1,mk:'ic',mkYer:'on',mkEn:80,mkD:40,mkKonum:0})]);R.mkGiris=H.gr[0].k.girisler[0].uc;
+      P([yeniGrup(0,{L:180,W:100,H:45,t:8,x:1,y:1,sutun:1})]);R.gergi180=H.gr[0].k.gergi;
+      P([yeniGrup(0,{L:300,W:120,H:90,x:1,y:1,sutun:1})]);R.kisa=H.gr[0].day.K.some(x=>/Kısa kenar ara dikmesi/.test(x.ad)&&x.oran>1);
+      const o=ornekProje();projeEkle(o);R.vanaMevcut=H.gr.filter(G=>G.g.durum!=='yeni').some(G=>G.parca.some(p=>/Vana bölmesi/.test(p.kalem)));
+      P([yeniGrup(0,{L:200,W:100,H:30,x:1,y:1,sutun:1})]);R.h30=H.sorun.some(b=>/dayanım sınırda/.test(b.baslik));
+      return R}""")
+    assert r['rap'] and r['epdm'] and r['mevcut'] and r['mkGiris'] == 'son', r
+    assert r['gergi180'] == 0 and r['kisa'] and r['vanaMevcut'] and not r['h30'], r
+
+@test
 async def sorgu(pg):
     await pg.evaluate(ORNEK); await pg.wait_for_timeout(300)
     r = await pg.evaluate("""()=>({v:sorgula('vida kaç adet')[0],e:sorgula('EPDM nedir')[0],k:sorgula('kış').map(x=>x.baslik),y:sorgula('xyzq').length})""")
@@ -339,7 +354,7 @@ async def main():
         time.sleep(0.8); url = f'http://127.0.0.1:{port}/'
         async with async_playwright() as p:
             b = await p.chromium.launch()
-            for t in [surum_eslesmesi, acilis_ve_calismalar, hesap_tutarliligi, dis_kose_l_profil, kasa_dayanimi, damla_hidroligi, malzeme_eslesmesi, metin_pdf, hazirlik_klasoru, ara_dikme_lamasi, yerlesim_mesafe, sulama_hatlari, gergi_secenegi, ortak_olcu, grup_belirleme, hizalama, geri_al_ve_oto, sinira_hizala, aci_esitle, ana_hat_agaci, sulama_en_az, alana_sigdir, denetim_sirasi, maliyet_saricam, sorgu, sulama_detayi, esitleme]:
+            for t in [surum_eslesmesi, acilis_ve_calismalar, hesap_tutarliligi, dis_kose_l_profil, kasa_dayanimi, damla_hidroligi, malzeme_eslesmesi, metin_pdf, hazirlik_klasoru, ara_dikme_lamasi, yerlesim_mesafe, sulama_hatlari, gergi_secenegi, ortak_olcu, grup_belirleme, hizalama, geri_al_ve_oto, sinira_hizala, aci_esitle, ana_hat_agaci, sulama_en_az, alana_sigdir, denetim_sirasi, maliyet_saricam, denetim_duzeltmeleri, sorgu, sulama_detayi, esitleme]:
                 ctx = await b.new_context(service_workers='block', viewport={'width': 390, 'height': 844}, accept_downloads=True)
                 await t(ctx, url); await ctx.close()
             await b.close()

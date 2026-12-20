@@ -347,7 +347,7 @@ dialog .ic{padding:16px}
 
 <script>
 'use strict';
-const APP_VERSION = '2026.12.20-1';
+const APP_VERSION = '2026.12.20-3';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=(x,d=1)=>Number.isFinite(+x)?(+x).toLocaleString('tr-TR',{maximumFractionDigits:d,minimumFractionDigits:0}):'—';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -359,7 +359,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('gor');cle
 
 /* ---------- Malzeme ve varsayılanlar ---------- */
 const MALZ={
- ahsap:{ad:'Ahşap (emprenyeli çam)',t:5,tahtaH:15,dikme:7,renk:'#d2a76c',koyu:'#7a5326'},
+ ahsap:{ad:'Ahşap (emprenyeli sarıçam, fırınlanmamış)',t:5,tahtaH:15,dikme:7,renk:'#d2a76c',koyu:'#7a5326'},
  kompozit:{ad:'Kompozit (WPC) panel',t:2.5,tahtaH:15,dikme:6,renk:'#9b8a74',koyu:'#5e5244'},
  galvaniz:{ad:'Galvaniz oluklu sac',t:0.08,tahtaH:0,dikme:4,renk:'#b7c0c6',koyu:'#6d767d'},
  beton:{ad:'Bims / beton briket (40×20×20)',t:19,tahtaH:20,dikme:0,renk:'#b5b0a8',koyu:'#6e6a64'}
@@ -449,7 +449,10 @@ function kasaHesap(g){
  const sul=g.sulama==='evet',vd=Math.max(10,n0(g.vanaD,20)),mkUcta=u=>mk!=='yok'&&yer===u;
  const girisler=[],vanaKutu=[];
  if(sul){
-  if(sekil==='I'){const uc=mkUcta('bas')?'bas':mkUcta('son')?'son':(g.girisUc==='son'?'son':'bas');girisler.push({uc,kol:false})}
+  if(sekil==='I'){let uc=mkUcta('bas')?'bas':mkUcta('son')?'son':(g.girisUc==='son'?'son':'bas');
+   // içteki malzeme kasası giriş ucuna değiyorsa vana bölmesi onunla çakışır: girişi karşı uca al
+   if(mk==='ic'&&!kolYer&&!mkUcta(uc)){const bos=vd+2*t+1,mE=yan?mkE:mkD+t,dolu=u=>u==='bas'?mkP<bos:mkP+mE>L-bos,diger=uc==='bas'?'son':'bas';if(dolu(uc)){if(!dolu(diger)){notlar.push(`Malzeme kasası ${uc==='bas'?'ön':'arka'} uca değdiği için sulama girişi ve vana bölmesi ${diger==='bas'?'ön':'arka'} uca alındı.`);uc=diger}else notlar.push('Malzeme kasası iki uca da değiyor; vana bölmesi malzeme kasasıyla çakışabilir — malzeme kasasını kaydırın ya da vanaları malzeme kasasına alın.')}}
+   girisler.push({uc,kol:false})}
   else if(sekil==='L')girisler.push({uc:kolUc,kol:true,kolU:kolUc==='bas'?[o,o+W2]:[o+L-W2,o+L]});
   else girisler.push({uc:'bas',kol:true,kolU:[o,o+W2]},{uc:'son',kol:true,kolU:[o+L-W2,o+L]});
   girisler.forEach(e=>{e.vana=mkUcta(e.uc)||(e.kol&&kolYer&&yer===(e.uc==='bas'?'kolBas':'kolSon'))?'mk':'bolme';if(e.vana!=='bolme')return;
@@ -482,7 +485,8 @@ function kasaHesap(g){
  kollar.forEach(([a,b])=>{const vk=vanaKutu.find(x=>Math.abs(x.kutu.ua-a)<0.01&&x.kutu.vb>ov+W),mkK=mk==='ic'&&kolYer&&kutu&&Math.abs(kutu.ua-a)<0.01;icler.push({ua:a+t,ub:b-t,va:ov+W-t,vb:mkK?kutu.va:vk?vk.bolme.va:ov+K-t,yon:'v'})});
  const icAlan=icler.reduce((s,r)=>s+Math.max(0,r.ub-r.ua)*Math.max(0,r.vb-r.va),0);
  const gSec=['seyrek','yok'].includes(g.gergiSec)?g.gergiSec:'oto',gAz=n=>gSec==='yok'?0:gSec==='seyrek'?Math.ceil(n/2):n;let gergiTam=0;
- const gergiL=[];if(m!=='beton'&&Hr>=40){const a1=ara(L),n1=a1>0?a1:(L>=180?1:0);gergiTam+=n1;if(gAz(n1))gergiL.push({n:gAz(n1),uz:Win});kollar.forEach(()=>{const a2=ara(K),n2=a2>0?a2:(K>=180?1:0);gergiTam+=n2;if(gAz(n2))gergiL.push({n:gAz(n2),uz:W2-2*t})})}
+ // gergi yalnız karşılıklı iki duvarda da ara dikme olan yerlere: L/U'da kısa olan iç duvar belirler
+ const gergiL=[];if(m!=='beton'&&Hr>=40){const icUz=sekil==='I'?L:sekil==='L'?L-W2:L-2*W2,n1=icUz>0?Math.min(ara(L),ara(icUz)):0;gergiTam+=n1;if(gAz(n1))gergiL.push({n:gAz(n1),uz:Win});kollar.forEach(()=>{const n2=K-W>0?Math.min(ara(K),ara(K-W)):0;gergiTam+=n2;if(gAz(n2))gergiL.push({n:gAz(n2),uz:W2-2*t})})}
  const gergi=gergiL.reduce((s,x)=>s+x.n,0),gergiEksik=gergiTam-gergi,icKose=dis.filter(x=>!x).length;
  let mentese=null,menteseYan='';
  if(kutu){if(yer==='bas'){mentese={eksen:'u',h:kutu.ub,tut:kutu.ua};menteseYan='B'}else if(yer==='son'){mentese={eksen:'u',h:kutu.ua,tut:kutu.ub};menteseYan='A'}
@@ -498,7 +502,7 @@ function mkDuvar(k){return k.mk==='yok'?[]:k.mkDuv}
 function mkYerAdi(k){return{kolBas:'ön uç tarafındaki kolun ucunda',kolSon:'arka uç tarafındaki kolun ucunda',bas:'ön uçta',son:'arka uçta',orta:`ön uçtan ${fmt(k.mkP)} cm içeride (enine)`,on:`ön uzun kenarda, ön uçtan ${fmt(k.mkP)} cm`,arka:`arka uzun kenarda, ön uçtan ${fmt(k.mkP)} cm`}[k.mkYer]||''}
 const TAKVIYE_AD={yok:'Yok',hafif:'Hafif',standart:'Standart',guclu:'Güçlü'};
 function takviyeOner(k,g){if(k.m!=='ahsap'&&k.m!=='kompozit')return{sev:'yok',neden:'Bu malzemede bağlantı profil/harçla yapılır.'};
- const ek=k.kenar.some(e=>e.kes>400),gerek=[];if(k.Hr>=60)gerek.push(`yükseklik ${fmt(k.Hr)} cm`);if(k.L>=300)gerek.push(`kasa boyu ${fmt(k.L)} cm`);if(ek)gerek.push('400 cm’yi aşan tahtada ek yeri');if(k.sekil!=='I')gerek.push(`${k.sekil} şekilde iç köşe`);
+ const ek=k.kenar.some(e=>e.kes>400),gerek=[];if(k.Hr>=30)gerek.push(`yükseklik ${fmt(k.Hr)} cm`);if(k.L>=200)gerek.push(`kasa boyu ${fmt(k.L)} cm`);if(ek)gerek.push('400 cm’yi aşan tahtada ek yeri');if(k.sekil!=='I')gerek.push(`${k.sekil} şekilde iç köşe`);
  let sev=k.Hr>=60||(k.L>=360&&k.Hr>=45)||ek?'guclu':(k.Hr>=30||k.L>=200||k.sekil!=='I'?'standart':'hafif');
  const sec=['hafif','standart','guclu','yok'].includes(g.takviye)?g.takviye:sev;
  return{sev:sec,oneri:sev,neden:gerek.length?gerek.join(', '):`düşük yük (${fmt(k.Hr)} cm yükseklik, ${fmt(k.L)} cm boy)`}}
@@ -524,6 +528,7 @@ function parcalar(G,sadeceMK){
    [...gr.entries()].sort().forEach(([key,n])=>{const[y,uz]=key.split('|');ad(y==='B'?'Boyuna yan tahta':'Enine yan tahta',`${fmt(+uz)} cm · ${kes}`,n*k.kurs,'adet',+uz>400?'400 cm’yi aşıyor: ek gerekir':'')});
    ad(k.m==='ahsap'?'Dikme (kare kereste)':'Köşe/ara dikme (alüminyum ya da kompozit)',`${fmt(k.d)}×${fmt(k.d)} cm · ${fmt(k.dikmeBoy)} cm boy`,k.dikme,'adet',gem);
    k.gergiL.forEach(x=>ad(k.m==='ahsap'?'Gergi çıtası':'Gergi çubuğu Ø8 galvaniz',k.m==='ahsap'?`5×5 cm · ${fmt(x.uz)} cm`:`${fmt(x.uz+4)} cm, iki ucu dişli`,x.n,'adet','Karşılıklı dikmeleri bağlar'));
+   if(k.m==='ahsap'&&k.gergi>0)ad('Galvaniz/paslanmaz vida (gergi uçları)','5×90 mm, her uca 2',k.gergi*4,'adet','Çıtayı dikmeye bağlar');
    ad(k.m==='ahsap'?'Galvaniz/paslanmaz vida':'Paslanmaz vida',k.m==='ahsap'?`5×${Math.round(k.t+4)*10} mm`:'4,5×50 mm',Math.ceil(k.kurs*(4*k.nV+2*k.araTop)*1.1),'adet','%10 fire dahil');
    takviyeParca(k,g,ad);
    if(disLVar(k,g)){const nL=k.nV,boy=Math.max(10,k.Hr-2);ad('Galvaniz dış köşe L profili (geniş) 100×100×3 mm',`${fmt(boy)} cm boy, köşenin dış yüzüne`,nL,'adet',`Sıcak daldırma galvaniz; ${k.icKose?`${k.nV-k.icKose} dış + ${k.icKose} iç (kollar arası) köşe; `:''}her tahta sırasına kanat başına 2 vida. Ahşapla arasına EPDM bant`);ad('Galvaniz L profil vidası 5×50 mm','yassı başlı, pullu',Math.ceil(nL*k.kurs*4*1.1),'adet','%10 fire dahil');ad('EPDM ayırıcı bant 100 mm',`${fmt(boy)} cm × 2 kanat`,Math.ceil(nL*2*boy/100*10)/10,'m','Bakırlı emprenye ile galvanizin temasını keser')}
@@ -544,7 +549,7 @@ function parcalar(G,sadeceMK){
   const taban=k.sekil==='I'?`${fmt((k.Lin+20)/100,2)} × ${fmt((k.Win+20)/100,2)} m`:`${fmt(k.icAlan/1e4*1.15,2)} m² (parçalı serilir)`;
   if(g.dip==='tel')ad('Kemirgen teli (galvaniz, 13 mm göz)',taban,1);
   if(g.dip==='jeotekstil')ad('Dip jeotekstil (150 g/m²)',taban,1);
-  if(g.icKaplama==='evet'&&k.m!=='beton')ad('İç yüzey jeotekstil',`${fmt((k.cevre-8*k.t+k.bolmeler.reduce((a,r)=>a+Math.max(r.ub-r.ua,r.vb-r.va),0))/100,2)} m × ${fmt((k.Hr+5)/100,2)} m`,1,'adet','Ahşabı nemden korur; naylon kullanmayın');
+  if(g.icKaplama==='evet'&&k.m!=='beton')ad('İç yüzey jeotekstil',`${fmt((k.cevre-2*k.nV*k.t+k.bolmeler.reduce((a,r)=>a+Math.max(r.ub-r.ua,r.vb-r.va),0)+(k.vanaKutu||[]).reduce((a,x)=>a+Math.max(x.bolme.ub-x.bolme.ua,x.bolme.vb-x.bolme.va),0))/100,2)} m × ${fmt((k.Hr+5)/100,2)} m`,1,'adet','Ahşabı nemden korur; naylon kullanmayın');
  }
  if(k.mk!=='yok'){
   const mkk='Malzeme kasası · ',uz=r=>Math.max(r.ub-r.ua,r.vb-r.va),grup=new Map();
@@ -552,7 +557,7 @@ function parcalar(G,sadeceMK){
   const ic=k.mk==='ic',kn=ic?k.kurs:k.kursB,Hm=ic?k.Hr:k.Hb,ad2=ic?'bölme':'duvar';
   if(k.m==='ahsap'||k.m==='kompozit'){
    [...grup.entries()].sort((a,b)=>b[0]-a[0]).forEach(([u,n])=>ad(`${mkk}${ad2} tahtası`,`${fmt(u)} cm · ${kes}`,n*kn));
-   const nd=ic?2*k.bolmeler.length:2;ad(mkk+(ic?'bölme dikmesi':'köşe dikmesi'),`${fmt(k.d)}×${fmt(k.d)} cm · ${fmt(ic?k.Hr:k.Hb+k.gm)} cm boy`,nd,'adet',ic?'Yan duvarlara vidalanır, gömülmez':gem);
+   const nd=ic?2*k.bolmeler.length:2;ad(mkk+(ic?'bölme dikmesi':'köşe dikmesi')+(k.m==='kompozit'?' (alüminyum ya da kompozit)':''),`${fmt(k.d)}×${fmt(k.d)} cm · ${fmt(ic?k.Hr:k.Hb+k.gm)} cm boy`,nd,'adet',ic?'Yan duvarlara vidalanır, gömülmez':gem);
    if(!ic)ad(mkk+'kasaya bağlantı köşebendi','60×60 mm',2*kn);
    ad(mkk+'vida',k.m==='ahsap'?`5×${Math.round(k.t+4)*10} mm`:'4,5×50 mm',Math.ceil(kn*(ic?8*k.bolmeler.length:12)*1.1));
   }else if(k.m==='galvaniz'){
@@ -567,7 +572,7 @@ function parcalar(G,sadeceMK){
   ad(mkk+'taban takozu 5×5 cm',`${fmt(Math.min(IC.ub-IC.ua,IC.vb-IC.va))} cm`,2);
  }
  if(k.vanaKutu.length){const nv=k.vanaKutu.length,vk=k.vanaKutu[0],bu=Math.max(vk.bolme.ub-vk.bolme.ua,vk.bolme.vb-vk.bolme.va),ku=vk.kutu,ic=vk.ic,vb='Vana bölmesi · ';
-  if(k.m==='ahsap'||k.m==='kompozit'){ad(vb+'bölme tahtası',`${fmt(bu)} cm · ${kes}`,nv*k.kurs,'adet',`${fmt(k.vd)} cm iç derinlik; toprak tarafı jeotekstilli`);ad(vb+'bölme dikmesi',`${fmt(k.d)}×${fmt(k.d)} cm · ${fmt(k.Hr)} cm`,2*nv)}
+  if(k.m==='ahsap'||k.m==='kompozit'){ad(vb+'bölme tahtası',`${fmt(bu)} cm · ${kes}`,nv*k.kurs,'adet',`${fmt(k.vd)} cm iç derinlik; toprak tarafı jeotekstilli`);ad(vb+'bölme dikmesi'+(k.m==='kompozit'?' (alüminyum ya da kompozit)':''),`${fmt(k.d)}×${fmt(k.d)} cm · ${fmt(k.Hr)} cm`,2*nv)}
   else if(k.m==='galvaniz')ad(vb+'bölme paneli',`${fmt(bu)} × ${fmt(k.Hr)} cm`,nv);else ad(vb+'briket','40×20×20 cm',Math.ceil(Math.ceil(bu/40)*k.kurs*nv*1.05));
   if(k.m==='ahsap'||k.m==='kompozit')ad(vb+'galvaniz L köşebent 60×60 mm','bölme–yan duvar',2*k.kurs*nv);
   ad(vb+'kapak (kontrplak 18 mm)',`${fmt(ku.ub-ku.ua)} × ${fmt(ku.vb-ku.va)} cm`,nv,'adet','Vanalara erişim için menteşeli');ad(vb+'paslanmaz menteşe','50 mm',2*nv);
@@ -575,6 +580,7 @@ function parcalar(G,sadeceMK){
  return P}
 function ahsapHacim(k,sadeceMK){if(k.m!=='ahsap')return 0;let v=0;
  if(!sadeceMK)v+=k.kenar.reduce((s,e)=>s+e.kes,0)*k.kurs*k.t*k.th+k.dikme*k.d*k.d*k.dikmeBoy+k.gergiL.reduce((s,x)=>s+x.n*x.uz*25,0);
+ if(!sadeceMK)(k.vanaKutu||[]).forEach(x=>{const b=x.bolme;v+=Math.max(b.ub-b.ua,b.vb-b.va)*k.kurs*k.t*k.th+2*k.d*k.d*k.Hr});
  if(k.mk!=='yok')v+=k.mkDuv.reduce((a,r)=>a+Math.max(r.ub-r.ua,r.vb-r.va),0)*(k.mk==='ic'?k.kurs:k.kursB)*k.t*k.th+2*k.d*k.d*(k.mk==='ic'?k.Hr*k.bolmeler.length:k.Hb+k.gm);
  return v/1e6}
 
@@ -671,7 +677,7 @@ function hesapla(st){
    boru={hatlar,bag,ust,ustAday:SB?[ust]:[ust,rot(T2(son,vh(0)))],sbA,inis,inis0,dag,headerM,trunkM,bagM,bagYeni:bagM,dusus:d.besleme.length,anaM:headerM+trunkM+bagM,korM:inisM+beds.length*(d.besleme.length*(k.Hr+20)/100+d.korCm/100),dirsekBag:(Math.abs(ust[0]-src[0])>0.01&&Math.abs(ust[1]-src[1])>0.01)?1:0}}
   if(!beds.length)return;
   const n=beds.length,G={g,gi,kod,k,U,V:VV,bb,bb0,aci,pv,rot,beds,area,fill,dren,mixL,mixNet,drenL,d,boru,n,T2,P,R,sira,sut,L,ar,sa,cL,cV,serbest:!!SB};
-  G.parca=g.durum==='yeni'?parcalar(G):(k.mk!=='yok'?parcalar(G,true):[]);
+  G.parca=g.durum==='yeni'?parcalar(G):(k.mk!=='yok'||k.vanaKutu.length?parcalar(G,true):[]);
   G.poli=beds.map(b=>{const cx=b.x+b.w/2,cy=b.y+b.h/2,a=b.aci*Math.PI/180,c2=Math.cos(a),s2=Math.sin(a);return[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(q=>rot([cx+(q[0]-cx)*c2-(q[1]-cy)*s2,cy+(q[0]-cx)*s2+(q[1]-cy)*c2]))});
   out.gr.push(G);const o=out.top;
   o.kasa+=n;if(g.durum==='yeni')o.kasaYeni+=n;o.ahsap+=(g.durum==='yeni'?ahsapHacim(k):ahsapHacim(k,true))*n;
@@ -707,16 +713,20 @@ function dayanim(G,st,H){if(G.g.durum!=='yeni')return null;const k=G.k,Z=zeminPa
   ek('Alt sıra tahta — eğilme',`${fmt(sig,1)} MPa`,`${fmt(P.fmd,1)} MPa`,sig/P.fmd,`${fmt(s*100,0)} cm açıklık, ${fmt(k.t)}×${fmt(k.th)} cm tahta; tabanda ${fmt(pk,2)} kPa yanal itki`);
   ek('Alt sıra tahta — sehim (sünme dahil)',`${fmt(dl,1)} mm`,`${fmt(dlim,1)} mm (L/150)`,dl/dlim,'Islak ahşabın zamanla esnemesi dahil');
   const sS=Math.sqrt(8*P.fmd*1000*S/wd),sD=Math.cbrt(384*P.E*I/(150*5*wk))/1000;R.sIz=Math.min(sS,sD);
-  if(sig>P.fmd||dl>dlim){const ac=Math.floor(R.sIz*100/5)*5,n=Math.max(0,Math.ceil(Lmax/R.sIz-1e-9)-1),treq=Math.sqrt(6*Md/(P.fmd*1000*th))*100;
+  if(sig>P.fmd||dl>dlim){const ac=Math.floor(R.sIz*100/5)*5,n=Math.max(0,Math.ceil(Lmax/R.sIz-1e-9)-1),treq=Math.max(Math.sqrt(6*Md/(P.fmd*1000*th))*100,k.t*Math.cbrt(Math.max(1,dl/dlim)));
    O.push(`Dikme aralığını en fazla ${fmt(ac,0)} cm yapın (en uzun kenara ${n} ara dikme)${postEtkin?'':' ve dikmeleri gömün / gergi ekleyin'}; ya da tahta kalınlığını en az ${fmt(Math.ceil(treq*2)/2,1)} cm yapın.`)}
   const Rk=wd*s/2,dL=disLVar(k,G.g),nv=2+(dL?2:0),gerek=Math.ceil(Rk/0.6-1e-9);ek(`Tahta ucu bağlantısı (alt sıra${dL?', dış L profil dahil':''})`,`${fmt(Rk,2)} kN`,`${nv} × Ø5 vida = ${fmt(nv*0.6,1)} kN`,Rk/(nv*0.6),dL?'Dikmeye 2 vida + dış L profile 2 vida':'Dikmeye 2 vida; dış L profil yok');if(gerek>nv)O.push(`Alt sıra tahta uçlarında ${gerek} vida gerekiyor; ${dL?'L profil vidalarını kanat başına 3’e çıkarın':'dış köşelere galvaniz L profil ekleyin'}.`);
   if(k.araTop>0){const Ra=wd*s,aL=araLamaVar(k,G.g),na=2+(aL?2:0),ga=Math.ceil(Ra/0.6-1e-9);ek(`Ara dikme bağlantısı (alt sıra${aL?', dikey lama dahil':''})`,`${fmt(Ra,2)} kN`,`${na} × Ø5 vida = ${fmt(na*0.6,1)} kN`,Ra/(na*0.6),aL?'Dikmeye 2 vida + dış lamaya 2 vida':'Dikmeye 2 vida; dikey lama yok');if(ga>na)O.push(`Ara dikmelerde alt sıraya ${ga} vida gerekiyor; ${aL?'lama vidalarını sıra başına 3’e çıkarın':'ara dikme hizasına dıştan dikey galvaniz lama ekleyin'}.`)}
   if(postEtkin&&k.dikme>0){const d=k.d/100,sp=araVar?Math.max(...ke.filter(e=>e.ara>0).map(e=>e.s)):s,w0=1.35*Z.K0*Z.g*Hs*sp,wq=1.5*Z.K0*Z.q*sp,gg=k.gergi>0&&k.gergiEksik<=0;
-   const M=gg?w0*Hs*Hs/(9*Math.sqrt(3))+wq*Hs*Hs/8:w0*Hs*Hs/6+wq*Hs*Hs/2,sg=M/(d*d*d/6)/1000;
-   ek(`Dikme ${fmt(k.d)}×${fmt(k.d)} cm — eğilme${k.gergi>0&&!gg?' (gergisiz kalan dikme)':''}`,`${fmt(sg,1)} MPa`,'9,2 MPa',sg/9.2,gg?'Üstten gergiyle tutulan dikme':'Toprağa gömülü, gergisiz (konsol) dikme');
-   if(sg>9.2){const dr=Math.cbrt(6*M/(9.2*1000))*100;O.push(`Dikme kesitini en az ${fmt(Math.ceil(dr),0)}×${fmt(Math.ceil(dr),0)} cm yapın${gg?'':' ya da gergi ekleyin'}.`)}
-   if(!gg){const gmin=Math.max(20,Math.ceil(Hs*100*0.5));ek('Dikme gömme derinliği',`${fmt(k.gm)} cm`,`≥ ${fmt(gmin,0)} cm`,gmin/Math.max(1,k.gm),'Gergisiz dikme devrilmeye karşı gömülerek tutulur');if(k.gm<gmin)O.push(`Gergisiz dikmeleri en az ${fmt(gmin,0)} cm gömün ya da gergi ekleyin.`)}}
-  if(k.gergi>0){const n=(k.gergiL[0]||{n:1}).n,trib=(k.L/100)/(n+1),Tf=trib*(1.35*Z.K0*Z.g*Hs*Hs/6+1.5*Z.K0*Z.q*Hs/2);ek('Gergi çekme kuvveti',`${fmt(Tf,2)} kN`,'10,5 kN (Ø8, 4.6)',Tf/10.5,`Her gergi ${fmt(trib*100,0)} cm duvar şeridini tutar`)}}
+   const fD=k.m==='kompozit'?P.fmd:9.2,M=gg?w0*Hs*Hs/(9*Math.sqrt(3))+wq*Hs*Hs/8:w0*Hs*Hs/6+wq*Hs*Hs/2,sg=M/(d*d*d/6)/1000;
+   ek(`Dikme ${fmt(k.d)}×${fmt(k.d)} cm — eğilme${k.gergi>0&&!gg?' (gergisiz kalan dikme)':''}`,`${fmt(sg,1)} MPa`,`${fmt(fD,1)} MPa${k.m==='kompozit'?' (kompozit; alüminyum profilde daha yüksek)':''}`,sg/fD,gg?'Üstten gergiyle tutulan dikme':'Toprağa gömülü, gergisiz (konsol) dikme');
+   if(gg){const kb=k.kenar.map((e,i)=>({e,s:ke[i].s})).filter(x=>x.e.ara>0&&!x.e.yat);if(kb.length){const sp2=Math.max(...kb.map(x=>x.s)),w2=1.35*Z.K0*Z.g*Hs*sp2,q2=1.5*Z.K0*Z.q*sp2,M2=w2*Hs*Hs/6+q2*Hs*Hs/2,sg2=M2/(d*d*d/6)/1000,gmin2=Math.max(20,Math.ceil(Hs*100*0.5));
+    ek('Kısa kenar ara dikmesi — eğilme (gergisiz, konsol)',`${fmt(sg2,1)} MPa`,`${fmt(fD,1)} MPa`,sg2/fD,`${fmt(sp2*100,0)} cm genişlik taşır; gergi yalnız uzun kenarlar arasında`);ek('Kısa kenar ara dikmesi — gömme',`${fmt(k.gm)} cm`,`≥ ${fmt(gmin2,0)} cm`,k.gm>=gmin2?Math.min(0.8,gmin2/Math.max(1,k.gm)):gmin2/Math.max(1,k.gm),'Konsol dikme devrilmeye karşı gömülerek tutulur');
+    if(sg2>fD||k.gm<gmin2)O.push(`Kısa kenarlardaki ara dikmeleri en az ${fmt(gmin2,0)} cm gömün${sg2>fD?` ve kesitini en az ${fmt(Math.ceil(Math.cbrt(6*M2/(fD*1000))*100),0)} cm yapın`:''}, ya da kısa kenarlar arasına da gergi ekleyin.`)}}
+   if(sg>fD){const dr=Math.cbrt(6*M/(fD*1000))*100;O.push(`Dikme kesitini en az ${fmt(Math.ceil(dr),0)}×${fmt(Math.ceil(dr),0)} cm yapın${gg?'':' ya da gergi ekleyin'}.`)}
+   if(!gg){const gmin=Math.max(20,Math.ceil(Hs*100*0.5));ek('Dikme gömme derinliği',`${fmt(k.gm)} cm`,`≥ ${fmt(gmin,0)} cm`,k.gm>=gmin?Math.min(0.8,gmin/Math.max(1,k.gm)):gmin/Math.max(1,k.gm),'Gergisiz dikme devrilmeye karşı gömülerek tutulur');if(k.gm<gmin)O.push(`Gergisiz dikmeleri en az ${fmt(gmin,0)} cm gömün ya da gergi ekleyin.`)}}
+  if(k.gergi>0){const n=(k.gergiL[0]||{n:1}).n,trib=(k.L/100)/(n+1),zg=Math.min(Hs,Math.max(0.1,(k.Hr-k.th/2)/100)),Tf=trib*(1.35*Z.K0*Z.g*Hs*Hs*Hs/6+1.5*Z.K0*Z.q*Hs*Hs/2)/zg,ahs=k.m==='ahsap',Rg=ahs?2*0.6:10.5;
+   ek('Gergi çekme kuvveti',`${fmt(Tf,2)} kN`,ahs?'1,2 kN (uç başına 2 × Ø5 vida)':'10,5 kN (Ø8, 4.6)',Tf/Rg,`Her gergi ${fmt(trib*100,0)} cm duvar şeridini tutar; tabandan ${fmt(zg*100,0)} cm’de (üst tahta sırası)`);if(Tf>Rg)O.push(ahs?`Gergi kuvveti ${fmt(Tf,2)} kN: ahşap çıta yerine iki ucu dişli Ø8 galvaniz gergi çubuğu (somun + geniş pul) kullanın ya da gergi sayısını artırın.`:'Gergi sayısını artırın ya da Ø10 çubuk kullanın.')}}
  else if(k.m==='galvaniz'){const tt=k.t*10,a=9,I=tt*a*a/2*1000,W=I/a,s=sMax*1000,Md=pd*sMax*sMax/8,sg=Md*1e6/W,dl=5*pk*Math.pow(s,4)/(384*210000*I),dlim=s/150;
   ek('Oluklu sac — eğilme (1 m şerit)',`${fmt(sg,0)} MPa`,'250 MPa',sg/250,`${fmt(s/10,0)} cm açıklık, ${fmt(tt,1)} mm sac, 18 mm oluk kabulü`);
   ek('Oluklu sac — sehim',`${fmt(dl,1)} mm`,`${fmt(dlim,1)} mm (L/150)`,dl/dlim,'Panel dikmeler arasında yatay çalışır');
@@ -748,15 +758,17 @@ function omur(G,st){const g=G.g,k=G.k,em=st.toprak.emp||'UC4',L=[],ek=(p,a,n)=>L
 /* Damla sulama hidroliği */
 function hf(Qlh,L,D){if(Qlh<=0||L<=0)return 0;const Q=Qlh/3.6e6,v=Q/(Math.PI*D*D/4),Re=v*D/1.0e-6,f=Re<2300?64/Math.max(Re,1):0.316*Math.pow(Re,-0.25);return f*L/D*v*v/19.62/10.2}
 const Fch=N=>N<=1?1:1/2.75+1/(2*N)+Math.sqrt(0.75)/(6*N*N);
+const fmtM=v=>fmt(v,Math.abs(v-Math.round(v))<1e-6?0:1);
+function gercekMmh(G){const h=H&&H.hid&&H.hid.tas&&H.hid.tas.gr.find(x=>x.kod===G.kod);return h&&h.sure5>0?300/h.sure5:(G.d?G.d.mmh:0)}
 function hidrolikSenaryo(st,H,Ps,regAyar){const S=st.sulama,o=H.top,pc=S.damlaTip==='pc',qn=Math.max(0.1,n0(S.damlaDebi,2)),Da=(BORU_IC[n0(S.anaCap,20)]||16.6)/1000,Dk=0.0136,Kf=Math.max(0,n0(S.filtreK,0.2))+0.1,da=Math.max(0.05,n0(S.damlaAr,30)/100);
  const qP=P=>P<=0?0:pc?(P<0.5?qn*Math.sqrt(P/0.5):qn):qn*Math.sqrt(P/1.0);
  let r=1,sonuc=null;
  for(let it=0;it<4;it++){const Qz=Math.min(o.Q,o.kap)*r,P1=Ps-Kf*Math.pow(Math.min(1.5,Qz/1500),2),P2=regAyar>0?Math.min(P1,regAyar):P1;
   const gr=[];let qmin=Infinity,qmax=0,Pmin=Infinity,Pmax=-Infinity,qTop=0,nTop=0;
   H.gr.filter(G=>G.d&&G.boru).forEach(G=>{const B=G.boru,Qbed=G.d.Q*r,Qg=Math.min(Qbed*G.n,Qz);
-   const hm=hf(Qz,B.bagM,Da)+hf(Qg,B.trunkM,Da)+Fch(G.n)*hf(Qg,B.headerM/G.sira,Da);
+   const hm=hf(Qz,B.bagM,Da)+hf(Qg,B.trunkM,Da)+Fch(Math.max(1,G.n/G.sira))*hf(Qg/G.sira,B.headerM/G.sira,Da);
    const inisOrt=B.inis.length?B.inis.reduce((s,h)=>s+h.slice(1).reduce((a,p,i)=>a+Math.abs(p[0]-h[i][0])+Math.abs(p[1]-h[i][1]),0),0)/B.inis.length:0;
-   const hk=hf(Qbed,inisOrt+G.k.Hr/100+0.2,Dk)+0.5*hf(Qbed,G.d.korCm/100,Dk)+0.03;
+   const Qin=Qbed/Math.max(1,G.d.besleme?G.d.besleme.length:1),hk=hf(Qin,inisOrt+G.k.Hr/100+0.2,Dk)+0.5*hf(Qin,G.d.korCm/100,Dk)+0.03;
    const Pin=P2-hm-hk;let hlMax=0,Pend=Pin;
    G.d.hat.forEach(h=>{const N=Math.max(1,h.n),Ql=N*qn*r,Leq=h.len/100+N*0.1,hl=Fch(N)*hf(Ql,Leq,Dk);if(hl>hlMax){hlMax=hl}Pend=Math.min(Pend,Pin-hl)});
    const qa=qP(Pin),qb=qP(Pend);qmin=Math.min(qmin,qb,qa);qmax=Math.max(qmax,qa,qb);Pmin=Math.min(Pmin,Pend);Pmax=Math.max(Pmax,Pin);
@@ -772,6 +784,7 @@ function hidrolik(st,H){const S=st.sulama,o=H.top;if(!(o.Q>0)||!H.gr.some(G=>G.d
  const tas=hidrolikSenaryo(st,H,Pmin0,reg),ust2=hidrolikSenaryo(st,H,Pmax0,reg);
  return{tas,ust:ust2,reg,oto,pc,Pmin0,Pmax0,ustSinir:ust}}
 function hidrolikBulgu(hid,ek,st){if(!hid)return;const t=hid.tas,u=hid.ust,pc=hid.pc,v=t.vary*100;
+ {const vm=Math.max(t.v||0,u.v||0);if(vm>1.5)ek('uyari',`Ana hatta su hızı ${fmt(vm,2)} m/s`,`Damlatıcılar şebeke basıncında etiketten fazla su verdiği için ana hattaki gerçek debi kapasiteyi aşıyor (hedef ≤ 1,5 m/s).`,`${pc?'':'Filtreden sonra 1–1,5 bar basınç düşürücü takın, '}ana hat çapını bir boy büyütün ya da sulamayı bölgelere ayırın.`)}
  if(!pc&&t.Pmin>=0.3&&t.Pmin<0.6)ek('uyari',`Hat sonunda basınç ${fmt(t.Pmin,2)} bar`,`Basınç ayarsız damlatıcılar bu basınçta ${fmt(t.qmin,2)} L/saat verir (etiket ${fmt(n0(st.sulama.damlaDebi),1)}); sulama süresi uzar.`,'Sulama sürelerini tablodaki “5 mm için” değerine göre ayarlayın ya da bölge sayısını artırın.');
  if(t.Pmin<(pc?0.5:0.3))ek('kritik',`Hat sonunda basınç ${fmt(t.Pmin,2)} bar`,`Şebeke en düşük ${fmt(hid.Pmin0,1)} bar iken uzak kasalarda damlatıcılar ${pc?'basınç ayarını kaybeder':'çok az su verir'}.`,'Sulamayı daha fazla bölgeye ayırın, ana hat çapını büyütün ya da depo + pompa kullanın.');
  if(v>20)ek('kritik',`Damlatıcı debi farkı %${fmt(v,0)}`,`En az ${fmt(t.qmin,2)}, en çok ${fmt(t.qmax,2)} L/saat. Bazı bitkiler diğerlerinin ${fmt(t.qmax/t.qmin,1)} katı su alır.`,pc?'Hatları kısaltın ya da bölge sayısını artırın.':'Basınç ayarlı (PC) damlatıcılı boru kullanın, hatları kısaltın ya da bölge sayısını artırın.');
@@ -789,7 +802,7 @@ function muhHTML(st,H){const Z=zeminPar(st,H),hid=H.hid,S=st.sulama;let h='';con
   Gd.forEach(G=>{const R=G.day;h+=`<h4 style="margin:10px 0 4px">${G.kod} · ${esc(G.g.ad)} — ${MALZ[G.g.malzeme].ad}, toprak yüksekliği ${fmt(R.Hs*100,0)} cm: ${durumY(R.eta)} (%${fmt(R.eta*100,0)})</h4><div class="tablo"><table><tr><th>Kontrol</th><th class="s">Hesap / sınır</th><th class="s">Kullanım</th></tr>${R.K.map(x=>`<tr><td>${esc(x.ad)}<br><small class="not">${esc(x.acik)}</small></td><td class="s">${x.deger}<br><small class="not">${x.sinir}</small></td><td class="s">${x.bilgi?'<small class="not">bilgi</small>':`%${fmt(x.oran*100,0)}<br>${durumY(x.oran)}`}</td></tr>`).join('')}</table></div>${R.O.length?`<p class="on">→ ${R.O.map(esc).join('<br>→ ')}</p>`:''}`;
    if(G.om)h+=`<table><tr><th>Parça</th><th class="s">Tahmini ömür</th><th>Not</th></tr>${G.om.L.map(x=>`<tr><td>${esc(x.p)}</td><td class="s">${x.a[0]}–${x.a[1]} yıl</td><td><small>${esc(x.n)}</small></td></tr>`).join('')}</table>`});
   h+=`<p class="not">Ömürler tipik aralıklardır; drenaj, güneş, toprak pH’ı ve bakım ile değişir. Dayanım hesabı basitleştirilmiş mühendislik kontrolüdür (alt sıra tahtası basit kiriş, dikmeler gergili/konsol); büyük ya da halka açık yapılarda statik proje gerekir.</p>`}
- if(hid){const t=hid.tas,u=hid.ust;h+=`<h3>Damla sulama hidroliği</h3><p class="not" style="margin-top:0">Şebeke ${fmt(hid.Pmin0,1)} bar (en düşük) – ${fmt(hid.Pmax0,1)} bar · ${hid.pc?'basınç ayarlı (PC)':'basınç ayarsız'} damlatıcı ${fmt(S.damlaDebi)} L/sa · filtre+bağlantı kaybı ${fmt(n0(S.filtreK,0.2)+0.1,2)} bar · ${hid.reg?`basınç düşürücü ${fmt(hid.reg,1)} bar${hid.oto?' (ajan ekledi)':''}`:'basınç düşürücü yok'}.</p>
+ if(hid){const t=hid.tas,u=hid.ust;h+=`<h3>Damla sulama hidroliği</h3><p class="not" style="margin-top:0">Şebeke ${fmt(hid.Pmin0,1)} bar (en düşük) – ${fmt(hid.Pmax0,1)} bar · ${hid.pc?'basınç ayarlı (PC)':'basınç ayarsız'} damlatıcı ${fmt(S.damlaDebi)} L/sa · filtre+bağlantı kaybı 1.500 L/sa’te ${fmt(n0(S.filtreK,0.2)+0.1,2)} bar (debinin karesiyle azalır) · ${hid.reg?`basınç düşürücü ${fmt(hid.reg,1)} bar${hid.oto?' (ajan ekledi)':''}`:'basınç düşürücü yok'}.</p>
   <div class="tablo"><table><tr><th>Grup</th><th class="s">Ana hat kaybı</th><th class="s">İniş/dağıtım</th><th class="s">En uzun hatta kayıp</th><th class="s">Hat başı</th><th class="s">Hat sonu</th><th class="s">Damlatıcı (L/sa)</th><th class="s">5 mm için</th></tr>${t.gr.map(g=>`<tr><td>${g.kod}</td><td class="s">${fmt(g.hm,3)} bar</td><td class="s">${fmt(g.hk,3)} bar</td><td class="s">${fmt(g.hl,3)} bar</td><td class="s">${fmt(g.Pin,2)} bar</td><td class="s">${fmt(g.Pend,2)} bar</td><td class="s">${fmt(g.qb,2)}–${fmt(g.qa,2)}</td><td class="s">${fmt(g.sure5,0)} dk</td></tr>`).join('')}</table></div>
   <table><tr><td>Debi farkı (en düşük basınçta)</td><td class="s"><b>%${fmt(t.vary*100,1)}</b> ${t.vary>0.2?durumY(2):t.vary>0.1?durumY(0.9):durumY(0.5)}</td></tr><tr><td>En yüksek hat basıncı (şebeke ${fmt(hid.Pmax0,1)} bar)</td><td class="s">${fmt(u.Pmax,2)} bar ${u.Pmax>hid.ustSinir?durumY(2):durumY(0.5)}</td></tr><tr><td>Ana hatta su hızı</td><td class="s">${fmt(t.v,2)} m/s ${t.v>1.5?durumY(0.9):durumY(0.5)}</td></tr><tr><td>Gerçek bölge debisi</td><td class="s">${fmt(t.Qgercek,0)} L/saat</td></tr></table>
   <p class="not">Hesap: Darcy–Weisbach (Blasius), çok çıkışlı hat için Christiansen katsayısı, damlatıcı başına 0,1 m eşdeğer boy. Şebeke basıncını musluğa takılan manometreyle, su açıkken ölçün; ASKİ bölgelerinde gün içinde basınç düşebildiği için yaz öğleden sonrası değerini “en düşük basınç” olarak girin.</p>`}
@@ -939,10 +952,10 @@ function denetle(st,H){
   if(k.gergiTam>0&&k.gergi===0)ek('ok',`${adı}: gergisiz kasa`,`Gergi kaldırıldı; duvarı yalnızca gömülü dikmeler tutar. Dayanım hesabı dikmeleri konsol olarak kontrol eder.`,'Denetim › Dayanım tablosunda dikme eğilmesi ve gömme derinliği satırları %100’ü geçmemeli.');
    if(Number.isFinite(k.span)&&k.araL>0)ek('ok',`${adı}: ara dikme`,`En fazla ${fmt(k.span,0)} cm açıklık için uzun kenarlara ${k.araL}’er ara dikme konur.`);
   }
-  if(g.durum==='yeni'){
   if(g.durum==='yeni'){const km=n0(st.alan.kasaMin,150);if((G.sut>1&&n0(g.aralik)<km)||(G.sira>1&&n0(g.siraArasi)<km))ek('ok',`${adı}: kasa arası en az ${fmt(km)} cm uygulandı`,`Girilen değer (${fmt(n0(g.aralik))} / ${fmt(n0(g.siraArasi))} cm) en az mesafenin altında kaldığı için ${fmt(G.ar*100)} / ${fmt(G.sa*100)} cm kullanıldı.`,'Daha geniş yol için Girdi › Kasa gruplarında artırın ya da Çizim › Taşıma modunda “Ara +10” düğmesini kullanın.')}
   else if(G.sut>1&&n0(g.aralik)<60)ek(n0(g.aralik)<40?'kritik':'uyari',`${adı}: kasalar arası ${fmt(g.aralik)} cm`,'El arabası 60–70 cm, diz çökerek çalışma en az 50 cm ister.','Kasalar arasını en az 60 cm yapın; tekerlekli sandalye/yürüteç için 120 cm gerekir.');
   if(g.durum!=='yeni'&&G.sira>1&&n0(g.siraArasi)<60)ek(n0(g.siraArasi)<40?'kritik':'uyari',`${adı}: sıralar arası ${fmt(g.siraArasi)} cm`,'Ana yol olarak dar; ana sulama hattı da bu yoldan geçer.','Sıralar arasını en az 70–80 cm yapın.');
+  if(g.durum==='yeni'){
   const ys=yonSapma(st,g);
   if(ys.sapma>60)ek('uyari',`${adı}: doğu–batı uzanım`,`Kasaların uzun ekseni ${yonAdi(ys.bearing)} doğrultusunda (kuzey–güneyden ${fmt(ys.sapma,0)}° sapma). Uzun kenar güneye baktığı için uzun bitkiler kısa bitkileri gölgeler.`,'Uzun bitkileri (domates, mısır, fasulye sırığı) kuzey kenara, kısa bitkileri güney kenara dizin; mümkünse grubu "dikey" yerleştirin.');
   else if(ys.sapma>30)ek('ok',`${adı}: çapraz uzanım`,`Uzun eksen ${yonAdi(ys.bearing)} (kuzey–güneyden ${fmt(ys.sapma,0)}°). Gölgelenme orta düzeydedir.`);
@@ -976,7 +989,7 @@ function denetle(st,H){
  if(pay('kompost')+pay('gubre')+pay('solucan')>45)ek('uyari','Organik madde oranı çok yüksek',`Kompost + gübre toplamı %${fmt(pay('kompost')+pay('gubre')+pay('solucan'))}.`,'Tuzluluk ve fazla azot riski; kasa zamanla çöker. %25–40 yeterlidir.');
  if(pay('gubre')>15)ek('uyari',`Hayvan gübresi %${fmt(pay('gubre'))}`,'Taze ya da iyi yanmamış gübre fide köklerini yakar.','Yalnızca iyi yanmış (en az 6 ay) gübre kullanın, oranı %5–15 tutun.');
  if(pay('toprak')<20&&o.mixL>0)ek('uyari',`Bahçe toprağı %${fmt(pay('toprak'))}`,'Mineral kısım az olunca karışım çabuk çöker, besin tutma kapasitesi düşer.','En az %30–40 elenmiş bahçe toprağı önerilir.');
- if(o.mixL>0&&o.ekim>0){const kgm2=o.kg/o.ekim;ek(kgm2>300?'uyari':'ok',`Yük: ~${fmt(kgm2,0)} kg/m² (kuru)`,`Islak karışım bunun yaklaşık 1,3 katıdır (~${fmt(kgm2*1.3,0)} kg/m²).`,kgm2>300?'Teras/çatı kurulumunda statik uygunluk mutlaka kontrol edilmeli.':'')}
+ if(o.mixL>0&&o.ekim>0){const kgm2=o.kg/o.ekim,y=o.yogOrt||0.75,isl=kgm2*(y+0.45)/y;ek('ok',`Yük: ~${fmt(kgm2,0)} kg/m² kuru, ~${fmt(isl,0)} kg/m² ıslak`,`Islak karışım, dayanım hesabındaki gibi kuru yoğunluk + 0,45 t/m³ su ile alındı (zemine oturan kasada sorun değildir).`,isl>300?'Teras, çatı ya da döşeme üstüne kurulacaksa statik uygunluk mutlaka kontrol edilmeli.':'')}
  const sira={kritik:0,uyari:1,ok:2};B.sort((a,b)=>sira[a.sev]-sira[b.sev]);return B}
 
 function mimarNotu(st,H,liste){const o=H.top,L=liste||H.sorun,kr=L.filter(b=>b.sev==='kritik').length,uy=L.filter(b=>b.sev==='uyari').length;
@@ -1073,7 +1086,7 @@ function svgKesit(G,st){
  if(m!=='beton'){const d=Math.max(k.d,1);[t,W-t-d].forEach(x=>s+=`<rect x="${x}" y="0" width="${d}" height="${Hr+gm}" fill="none" stroke="${mz.koyu}" stroke-width="${sw}" stroke-dasharray="${f*0.5} ${f*0.3}"/>`)}
  if(g.dip!=='yok')s+=`<line x1="${t}" y1="${Hr-sw*2}" x2="${W-t}" y2="${Hr-sw*2}" stroke="${g.dip==='tel'?'#555':'#2e6b3a'}" stroke-width="${sw*2}" stroke-dasharray="${f*0.25} ${f*0.2}"/>`;
  if(g.icKaplama==='evet'&&m!=='beton')[t+sw*2,W-t-sw*2].forEach(x=>s+=`<line x1="${x}" y1="${sw}" x2="${x}" y2="${Hr}" stroke="#2e6b3a" stroke-width="${sw*2}"/>`);
- if(k.gergi>0)s+=`<line x1="${t}" y1="${Hr/2}" x2="${W-t}" y2="${Hr/2}" stroke="#444" stroke-width="${sw*3}" stroke-dasharray="${f*0.8} ${f*0.4}"/>`;
+ if(k.gergi>0)s+=`<line x1="${t}" y1="${k.th/2}" x2="${W-t}" y2="${k.th/2}" stroke="#444" stroke-width="${sw*3}" stroke-dasharray="${f*0.8} ${f*0.4}"/>`;
  if(G.d){const nk0=G.d.hatSay;for(let i=0;i<nk0;i++){const x=t+(k.Win)*(i+0.5)/nk0;s+=`<circle cx="${x}" cy="${bos-0.9}" r="${Math.max(0.8,f*0.28)}" fill="#111"/><path d="M${x} ${bos} q${f*0.8} ${f*1.2} 0 ${f*2.2} q${-f*0.8} ${-f*1} 0 ${-f*2.2}" fill="#1f6fb2" fill-opacity="0.25"/>`}}
  // ölçüler
  s+=olcuH(0,W,-f*3,`${fmt(W)} cm`,f,sw);s+=olcuH(t,W-t,-f*1.4,`iç ${fmt(k.Win)}`,f*0.85,sw);
@@ -1085,7 +1098,7 @@ function svgKesit(G,st){
  et.push([W/2,bos+Math.max(2,(Hr-bos-dren)*0.4),g.toprak==='ust'?'Yeni üst katman':'Karışım toprak']);
  if(dren>0)et.push([W/2,Hr-dren/2,'Drenaj katmanı']);
  if(m!=='beton')et.push([W-t-k.d/2,Hr+gm*0.7,`Dikme ${fmt(k.d)}×${fmt(k.d)}`]);
- if(k.gergi>0)et.push([W*0.65,Hr/2,'Gergi']);
+ if(k.gergi>0)et.push([W*0.65,k.th/2,'Gergi']);
  if(g.dip!=='yok')et.push([W*0.8,Hr,g.dip==='tel'?'Kemirgen teli':'Jeotekstil']);
  const lx=W+f*4.2;et.forEach((e,i)=>{const ly=f*1+i*f*1.8;s+=`<polyline points="${e[0]},${e[1]} ${lx-f*0.4},${ly-f*0.3} ${lx},${ly-f*0.3}" fill="none" stroke="#555" stroke-width="${sw}"/><circle cx="${e[0]}" cy="${e[1]}" r="${f*0.15}" fill="#555"/><text x="${lx+f*0.2}" y="${ly}" font-size="${f*0.8}">${e[2]}</text>`});
  s+=`<text x="${-f*6}" y="${Hr+gm+f*4}" font-size="${f*0.85}" font-weight="700">${G.kod} grubu · enine kesit${k.sekil!=='I'?' (taban; kollar aynı yapıda, en '+fmt(k.W2)+' cm)':''} · ${esc(mz.ad)}</text>`;
@@ -1114,7 +1127,7 @@ function svgGorunus(G){
   s+=rc(k.kutuA,ky,k.kutuB-k.kutuA,1.8,'#ecd7ae','#8a6a3a');if(k.menteseYan==='V')s+=`<text x="${(k.kutuA+k.kutuB)/2}" y="${ky-f*0.6}" font-size="${f*0.7}" text-anchor="middle">kapak (menteşe arka kenarda)</text>`;else{
   s+=`<rect x="${hx+(k.uc==='bas'?-7:2)}" y="${ky-1.2}" width="5" height="1.6" fill="#444"/><text x="${hx}" y="${ky-f*0.6}" font-size="${f*0.7}" text-anchor="middle">menteşe</text>`;
   s+=`<rect x="${tx+(k.uc==='bas'?-1.2:-0.4)}" y="${ky}" width="1.6" height="${f*0.9}" fill="#444"/><text x="${tx}" y="${ky-f*0.6}" font-size="${f*0.7}" text-anchor="middle">tutamak</text>`}}
- if(k.gergi>0&&k.gergiL[0]){const gx=k.araL>0?px.slice(1,-1).filter((_,i)=>k.gergiSec!=='seyrek'||i%2===0):[o+L/2];gx.forEach(x=>s+=`<circle cx="${x}" cy="${Y-Hr/2}" r="${f*0.5}" fill="#fff" stroke="#222" stroke-width="${sw*2}"/><text x="${x+f*0.8}" y="${Y-Hr/2+f*0.3}" font-size="${f*0.75}">gergi</text>`)}
+ if(k.gergi>0&&k.gergiL[0]){const gx=k.araL>0?px.slice(1,-1).filter((_,i)=>k.gergiSec!=='seyrek'||i%2===0):[o+L/2];gx.forEach(x=>s+=`<circle cx="${x}" cy="${Y-Hr+k.th/2}" r="${f*0.5}" fill="#fff" stroke="#222" stroke-width="${sw*2}"/><text x="${x+f*0.8}" y="${Y-Hr+k.th/2+f*0.3}" font-size="${f*0.75}">gergi</text>`)}
  const top=Y-Hm;s+=olcuH(0,Ls,top-f*4.2,`${fmt(Ls)} cm`,f,sw);if(px.length>2){for(let i=0;i<px.length-1;i++)s+=olcuH(px[i],px[i+1],top-f*2.2,fmt(px[i+1]-px[i],0),f*0.8,sw)}
  const xr=o+L+f*2.4;s+=olcuV(Y-Hr,Y,xr,`${fmt(Hr)} cm`,f,sw);if(gm>0)s+=olcuV(Y,Y+gm,xr,fmt(gm),f*0.85,sw,'#7a3d0c');
  if(mk==='dis'&&Math.abs(Hb-Hr)>0.5)s+=olcuV(Y-Hb,Y,k.uc==='son'?Ls+f*6.4:-f*2.4,`${fmt(Hb)}`,f*0.85,sw);
@@ -1193,7 +1206,7 @@ function montaj(G,st){const k=G.k,g=G.g,A=[],T=st.toprak,yeni=g.durum==='yeni',u
   A.push(`İlk sırayı su terazisiyle düzleyin; ${k.gm>0?`dikmeleri ${fmt(k.gm)} cm derinliğe gömün ve`:''} köşegenleri yeniden ölçün.`);
   if(k.kurs>1)A.push(`Kalan ${k.kurs-1} sırayı aynı şekilde üst üste ekleyin. Her tahta ucunda dikmeye 2 vida.`);
   if(k.araTop>0)A.push(`Kenarlara en fazla ${fmt(k.span,0)} cm’de bir ara dikme koyun (kasa başı ${k.araTop} adet).`);
-  if(k.gergi>0)A.push(`Kasanın yarı yüksekliğinde (${fmt(k.Hr/2,0)} cm) karşılıklı ara dikmeleri ${k.gergi} gergi ile bağlayın${k.sekil!=='I'?' (taban ve kollarda ayrı ayrı)':''}.`);
+  if(k.gergi>0)A.push(`Üst tahta sırası hizasında (tabandan ≈ ${fmt(k.Hr-k.th/2,0)} cm) karşılıklı ara dikmeleri ${k.gergi} gergi ile bağlayın${k.m==='ahsap'?'; çıtayı her uçtan 2 vida ile dikmeye tutturun':''}${k.sekil!=='I'?'; L/U kasada gergiyi iç (kısa) duvardaki ara dikmeden başlatın, dış duvarda tam karşısına gelen noktaya kısa bir gergi dikmesi (dikmeyle aynı kesit) vidalayıp bağlayın':''}${k.sekil!=='I'?' (taban ve kollarda ayrı ayrı)':''}.`);
   A.push('Köşelere iç köşebent takın.');
   if(disLVar(k,g))A.push(`Her köşenin dış yüzüne <b>100×100×3 mm galvaniz L profil</b> (${fmt(Math.max(10,k.Hr-2))} cm boy) yerleştirin; altına EPDM bant koyun, her tahta sırasına her kanattan 2 adet 5×50 vida atın${k.icKose?'. Kollar arasındaki iç köşelerde profil köşenin içine oturur':''}. Saha deneyimi: dış levha olmadan tahta uçları zamanla açılıyor.`);
   if(araLamaVar(k,g))A.push(`Her ara dikmenin hizasında dış yüze <b>40×3 mm galvaniz delikli lama</b> (${fmt(Math.max(10,k.Hr-2))} cm boy, kasa başı ${k.araTop} adet) dikey koyun; altına EPDM bant, her tahta sırasına 2 adet 5×50 vida (vida tahtadan geçip dikmeye girsin). Tahta ekleri varsa lama ek yerinin tam üstüne gelsin.`);
@@ -1235,7 +1248,7 @@ function sulamaListe(st,H){const S=st.sulama,o=H.top,L=[];if(o.Q<=0)return L;con
  ad(`PE ana boru Ø${S.anaCap} mm`,'m',Math.ceil(o.anaM*1.1),'%10 pay dahil');
  ad(`Damlalı boru Ø16 · ${fmt(S.damlaAr)} cm · ${fmt(S.damlaDebi)} L/saat`,'m',Math.ceil(o.latM*1.1),'%10 pay dahil');
  ad('Ø16 kör boru (iniş + dağıtım)','m',Math.ceil(o.korM*1.1),'%10 pay dahil');
- ad(`Başlangıç conta + geçme (Ø${S.anaCap} boruya)`,'adet',o.inisSay,'Kasa başına 1');
+ ad(`Başlangıç conta + geçme (Ø${S.anaCap} boruya)`,'adet',o.inisSay,'Her sulama girişine 1 (U kasada 2)');
  ad('Duvar geçiş contası (lastik kovan, Ø16)','adet',o.inisSay+o.lateralSay,'Dış duvar ve bölme geçişleri');ad('Koruma kılıfı (koruge Ø25), zemin çıkışı','m',Math.ceil(o.inisSay*0.5),'Yükseliş başına 50 cm');
  ad('Ø16 mini vana','adet',o.lateralSay,'Her damla hattına 1 (vana bölmesinde / malzeme kasasında)');
  const tee=H.gr.reduce((s,G)=>s+(G.d?G.d.teeSay*G.n:0),0),drs=H.gr.reduce((s,G)=>s+(G.d?G.d.dirsekSay*G.n:0),0);
@@ -1447,9 +1460,9 @@ function cizimCiz(zorla){
 function kasaTablo(G){const k=G.k;const P=G.parca;
  return`<div class="kart" style="margin-top:12px"><h3 style="margin-top:0">${G.kod} · ${esc(G.g.ad)} — kasa başına</h3><div class="tablo"><table><tr><th>Ölçü</th><th class="s">Değer</th></tr>
  <tr><td>Şekil</td><td class="s">${k.sekil}${k.sekil!=='I'?` · kol ${fmt(k.W2)} × ${fmt(k.K)} cm`:''}</td></tr><tr><td>Dış ölçü (taban)</td><td class="s">${fmt(k.L)} × ${fmt(k.W)} × ${fmt(k.Hr)} cm</td></tr><tr><td>Kapladığı yer</td><td class="s">${fmt(k.Ls)} × ${fmt(k.Vs)} cm</td></tr>${k.mk!=='yok'?`<tr><td>Malzeme kasası</td><td class="s">${k.mk==='ic'?'kasa içinde':'kasaya ek'}, ${mkYerAdi(k)} · iç ${fmt(k.mkIcU)}×${fmt(k.mkIcV)}×${fmt(k.mkIcH)} cm ≈ ${fmt(k.mkHacim,0)} L</td></tr>`:''}<tr><td>Ekim alanı</td><td class="s">${fmt(G.area,2)} m²</td></tr><tr><td>Karışım (oturma payıyla)</td><td class="s">${fmt(G.mixL,0)} L</td></tr>${G.d?`<tr><td>Damlatıcı</td><td class="s">${G.d.nk} hat · ${G.d.damla} adet · ${fmt(G.d.Q,1)} L/sa</td></tr>`:''}<tr><td>Kasa sayısı</td><td class="s">${G.n}</td></tr></table></div>
- ${P.length?`<h3>Kesim ve bağlantı listesi (kasa başı)</h3><div class="tablo"><table><tr><th>Parça</th><th>Ölçü</th><th class="s">Adet</th><th class="s">Toplam (${G.n} kasa)</th></tr>${P.map(p=>`<tr><td>${mzL(p.kalem)}${p.not?`<br><small class="not">${p.not}</small>`:''}</td><td>${p.olcu}</td><td class="s">${fmt(p.adet,0)} ${p.birim}</td><td class="s">${fmt(p.adet*G.n,0)}</td></tr>`).join('')}</table></div>`:'<p class="not">Mevcut grup: imalat listesi çıkarılmaz (yalnızca eklenen malzeme kasası listelenir).</p>'}</div>`}
+ ${P.length?`<h3>Kesim ve bağlantı listesi (kasa başı)</h3><div class="tablo"><table><tr><th>Parça</th><th>Ölçü</th><th class="s">Adet</th><th class="s">Toplam (${G.n} kasa)</th></tr>${P.map(p=>`<tr><td>${mzL(p.kalem)}${p.not?`<br><small class="not">${p.not}</small>`:''}</td><td>${p.olcu}</td><td class="s">${fmtM(p.adet)} ${p.birim}</td><td class="s">${fmtM(p.adet*G.n)}</td></tr>`).join('')}</table></div>`:'<p class="not">Mevcut grup: imalat listesi çıkarılmaz (yalnızca eklenen malzeme kasası listelenir).</p>'}</div>`}
 function sulamaTablo(st,H){const o=H.top,S=st.sulama;if(o.Q<=0)return'<p class="not">Damla sulama seçili grup yok.</p>';
- const L=sulamaListe(st,H);const rows=H.gr.filter(G=>G.d).map(G=>{const t=mm=>G.d.mmh>0?Math.round(mm/G.d.mmh*60):0;return`<tr><td>${G.kod}</td><td class="s">${G.d.nk} / ${G.d.damla}</td><td class="s">${fmt(G.d.Q,1)}</td><td class="s">${fmt(G.d.mmh,1)}</td><td class="s">${t(3)} dk</td><td class="s">${t(5)} dk</td><td class="s">${t(7)} dk</td></tr>`}).join('');
+ const L=sulamaListe(st,H);const rows=H.gr.filter(G=>G.d).map(G=>{const mh=gercekMmh(G),t=mm=>mh>0?Math.round(mm/mh*60):0;return`<tr><td>${G.kod}</td><td class="s">${G.d.nk} / ${G.d.damla}</td><td class="s">${fmt(G.d.Q,1)}</td><td class="s">${fmt(mh,1)}</td><td class="s">${t(3)} dk</td><td class="s">${t(5)} dk</td><td class="s">${t(7)} dk</td></tr>`}).join('');
  return`<div class="kart" style="margin-top:12px"><h3 style="margin-top:0">Sulama süresi (kasa başına)</h3><div class="tablo"><table><tr><th>Grup</th><th class="s">Hat / damla</th><th class="s">L/saat</th><th class="s">mm/saat</th><th class="s">3 mm</th><th class="s">5 mm</th><th class="s">7 mm</th></tr>${rows}</table></div><p class="not">3 mm ≈ ilkbahar/güz serin gün, 5 mm ≈ ılık gün, 7 mm ≈ yaz sıcağı (günlük su ihtiyacı). Süreler eşit debi varsayar; ilk kurulumda kova testiyle doğrulayın.</p>
  <h3>Malzeme listesi</h3><div class="tablo"><table><tr><th>Kalem</th><th class="s">Miktar</th><th>Not</th></tr>${L.map(r=>`<tr><td>${mzL(r[0])}</td><td class="s">${fmt(r[2],0)} ${r[1]}</td><td><small>${r[3]}</small></td></tr>`).join('')}</table></div>
  <p class="not">Ana hat uzunluğu her grubun kaynaktan ayrı beslendiği varsayımıyla hesaplanır; ortak güzergâh kullanılırsa daha az boru gerekir.</p></div>`}
@@ -1647,13 +1660,13 @@ function raporCiz(){const o=H.top,M=st.meta,S=st.sulama,T=st.toprak;
  r+=`<div class="sayfa">${antet('Vaziyet planı')}<h2>Vaziyet planı</h2><div class="cizim">${svgPlan(st,H,'plan')}</div><p style="font-size:11px">Kahverengi: yeni kasa · gri kesikli: mevcut kasa · koyu mavi: ana hat · açık mavi: Ø16 iniş/dağıtım · mavi: damlalı boru · turuncu: grup vanası · S: su kaynağı. Kasa ölçüleri cm, konumlar alanın sol üst köşesinden m.</p></div>`;
  H.gr.filter(G=>G.parca.length).forEach(G=>{const k=G.k,yeni=G.g.durum==='yeni';
   r+=`<div class="sayfa">${antet(`${G.kod} grubu kasa detayı`)}<h2>${G.kod} · ${esc(G.g.ad)} — ${G.n} kasa, ${k.sekil} şekil, ${MALZ[G.g.malzeme].ad}${yeni?'':' (mevcut, yalnızca malzeme kasası)'}</h2>
-  ${yeni?`<div class="cizim">${svgKesit(G,st)}</div>`:''}<div class="iki"><div class="cizim">${svgGorunus(G)}</div><div class="cizim">${yeni?svgKose(G):svgMK(G)}</div></div>${yeni&&k.mk!=='yok'?`<div class="cizim">${svgMK(G)}</div>`:''}
-  <h3>Kesim ve bağlantı listesi</h3><table><tr><th>Parça</th><th>Ölçü</th><th class="s">Kasa başı</th><th class="s">Toplam</th><th>Not</th></tr>${G.parca.map(p=>`<tr><td>${mzL(p.kalem)}</td><td>${p.olcu}</td><td class="s">${fmt(p.adet,0)} ${p.birim}</td><td class="s">${fmt(p.adet*G.n,0)}</td><td>${p.not}</td></tr>`).join('')}</table>
+  ${yeni?`<div class="cizim">${svgKesit(G,st)}</div>`:''}<div class="iki"><div class="cizim">${svgGorunus(G)}</div>${yeni?`<div class="cizim">${svgKose(G)}</div>`:k.mk!=='yok'?`<div class="cizim">${svgMK(G)}</div>`:''}</div>${yeni&&k.mk!=='yok'?`<div class="cizim">${svgMK(G)}</div>`:''}
+  <h3>Kesim ve bağlantı listesi</h3><table><tr><th>Parça</th><th>Ölçü</th><th class="s">Kasa başı</th><th class="s">Toplam</th><th>Not</th></tr>${G.parca.map(p=>`<tr><td>${mzL(p.kalem)}</td><td>${p.olcu}</td><td class="s">${fmtM(p.adet)} ${p.birim}</td><td class="s">${fmtM(p.adet*G.n)}</td><td>${p.not}</td></tr>`).join('')}</table>
   <p style="font-size:11px">Ekim alanı kasa başı ${fmt(G.area,2)} m² · köşegen ${fmt(k.kosegen,0)} cm${k.sekil!=='I'?` · kol köşegeni ${fmt(k.kosegenK,0)} cm`:''}${k.mk!=='yok'?` · malzeme kasası ≈ ${fmt(k.mkHacim,0)} L`:''} · ${Number.isFinite(k.span)?`dikme aralığı en fazla ${fmt(k.span,0)} cm`:'dikme yok'}${k.m==='ahsap'?` · kasa başı kereste ≈ ${fmt(ahsapHacim(k,!yeni),3)} m³`:''}</p>
   <h3>Montaj sırası</h3><ol>${montaj(G,st).map(x=>`<li>${x}</li>`).join('')}</ol></div>`});
  if(o.Q>0){const L=sulamaListe(st,H);r+=`<div class="sayfa">${antet('Damla sulama')}<h2>Damla sulama şeması</h2><div class="cizim">${svgPlan(st,H,'sulama')}</div>
-  <div class="iki"><div><h3>Sistem değerleri</h3><table><tr><td>Damlatıcı</td><td class="s">${fmt(o.damla,0)} adet · ${fmt(S.damlaAr)} cm · ${fmt(S.damlaDebi)} L/sa</td></tr><tr><td>Toplam debi</td><td class="s">${fmt(o.Q,0)} L/saat</td></tr><tr><td>Ana hat kapasitesi</td><td class="s">${fmt(o.boruKap,0)} L/saat (Ø${S.anaCap})</td></tr><tr><td>Sulama bölgesi</td><td class="s">${o.bolge}</td></tr><tr><td>Basınç</td><td class="s">${fmt(S.basinc)} bar</td></tr></table>
-  <h3>Sulama süresi (kasa başına)</h3><table><tr><th>Grup</th><th class="s">3 mm</th><th class="s">5 mm</th><th class="s">7 mm</th></tr>${H.gr.filter(G=>G.d).map(G=>{const t=mm=>G.d.mmh>0?Math.round(mm/G.d.mmh*60):0;return`<tr><td>${G.kod}</td><td class="s">${t(3)} dk</td><td class="s">${t(5)} dk</td><td class="s">${t(7)} dk</td></tr>`}).join('')}</table></div>
+  <div class="iki"><div><h3>Sistem değerleri</h3><table><tr><td>Damlatıcı</td><td class="s">${fmt(o.damla,0)} adet · ${fmt(S.damlaAr)} cm · ${fmt(S.damlaDebi)} L/sa</td></tr><tr><td>Toplam debi (etiket)</td><td class="s">${fmt(o.Q,0)} L/saat</td></tr>${H.hid&&H.hid.tas?`<tr><td>Gerçek debi (en düşük şebeke basıncında)</td><td class="s">≈ ${fmt(H.hid.tas.Qgercek*o.bolge,0)} L/saat</td></tr>`:''}<tr><td>Ana hat kapasitesi</td><td class="s">${fmt(o.boruKap,0)} L/saat (Ø${S.anaCap})</td></tr><tr><td>Sulama bölgesi</td><td class="s">${o.bolge}</td></tr><tr><td>Basınç</td><td class="s">${fmt(S.basinc)} bar</td></tr></table>
+  <h3>Sulama süresi (kasa başına)</h3><p class="not" style="margin:0 0 4px">Damlatıcıların ölçülen şebeke basıncındaki gerçek debisiyle.</p><table><tr><th>Grup</th><th class="s">3 mm</th><th class="s">5 mm</th><th class="s">7 mm</th></tr>${H.gr.filter(G=>G.d).map(G=>{const mh=gercekMmh(G),t=mm=>mh>0?Math.round(mm/mh*60):0;return`<tr><td>${G.kod}</td><td class="s">${t(3)} dk</td><td class="s">${t(5)} dk</td><td class="s">${t(7)} dk</td></tr>`}).join('')}</table></div>
   <div><h3>Malzeme listesi</h3><table><tr><th>Kalem</th><th class="s">Miktar</th></tr>${L.map(x=>`<tr><td>${mzL(x[0])}</td><td class="s">${fmt(x[2],0)} ${x[1]}</td></tr>`).join('')}</table></div></div>
   ${H.gr.filter(G=>G.d).map(G=>`<h3>${G.kod} grubu — sulama bağlantı detayı</h3><div class="cizim">${svgSulamaDetay(G,st)}</div><ol>${sulamaMontaj(G,st).map(x=>`<li>${x}</li>`).join('')}</ol>`).join('')}
   <h3>Kurulum sonrası kova testi</h3><p>Rastgele 3 damlatıcının altına kap koyup 10 dakika çalıştırın. Toplanan su (mL) × 6 = gerçek debi (mL/saat). Hat başı ile hat sonu arasındaki fark %10’dan fazlaysa basınç yetersizdir ya da boru tıkalıdır.</p></div>`}
@@ -1770,7 +1783,7 @@ const MALZ_GOR={
  kenarprofil:{ad:'Üst kenar koruma profili',s:`<path d="M20 60 L170 40 L170 55 L160 56 L160 48 L30 66 L30 74 L20 75Z" fill="#2f2f2f" stroke="#111" stroke-width="2"/><path d="M20 75 L170 55" stroke="#555"/>`,a:'Sac panelin keskin üst kenarına geçirilen U kesitli koruma profili.',i:'Kursiyerlerin el ve kolunu korur; köşelerde 45° kesilir.'},
  briket:{ad:'Bims / beton briket',s:`<path d="M30 50 L120 35 L175 55 L85 70Z" fill="#cfcac2" stroke="#6e6a64" stroke-width="2"/><path d="M30 50 L85 70 L85 120 L30 100Z" fill="#b5b0a8" stroke="#6e6a64" stroke-width="2"/><path d="M85 70 L175 55 L175 105 L85 120Z" fill="#a39e96" stroke="#6e6a64" stroke-width="2"/><path d="M60 50 L90 45 L105 51 L75 56Z M110 43 L135 39 L150 45 L125 49Z" fill="#7c776f"/>`,a:'40×20×20 cm boşluklu blok; kalıcı ve çürümeyen kasa duvarı.',i:'Şaşırtmalı derzle örülür; alt sırada drenaj için harçsız derz bırakılır.'},
  harc:{ad:'Harç / tesviye betonu',s:`<path d="M30 110 q40 -55 80 -50 q40 5 60 50Z" fill="#9f9a92" stroke="#6e6a64" stroke-width="2"/><path d="M110 40 L170 25 L175 45 L118 58Z" fill="#c3ccd2" stroke="#5f6870" stroke-width="2"/><path d="M118 58 L95 70" stroke="#7a5326" stroke-width="6" stroke-linecap="round"/>`,a:'Briketlerin örülmesi ve kasa altı tesviyesi için çimento harcı.',i:'Briket başına yaklaşık 1,2 litre harç hesaplanır.'},
- gergi:{ad:'Gergi (çubuk / çıta)',s:`<rect x="25" y="62" width="150" height="10" fill="#c3ccd2" stroke="#5f6870" stroke-width="2"/>${[...Array(14)].map((_,i)=>`<path d="M${30+i*10} 62 l5 10" stroke="#5f6870"/>`).join('')}<path d="M18 52 L30 52 L30 82 L18 82Z M170 52 L182 52 L182 82 L170 82Z" fill="#8a949b" stroke="#5f6870" stroke-width="2"/><rect x="8" y="40" width="10" height="55" ${AH}/><rect x="182" y="40" width="10" height="55" ${AH}/>`,a:'Karşılıklı uzun kenarları içten birbirine bağlar; ıslak toprağın duvarı dışa itmesini önler.',i:'Kasanın yarı yüksekliğine takılır; dolumdan sonra somunlar yeniden sıkılır.'},
+ gergi:{ad:'Gergi (çubuk / çıta)',s:`<rect x="25" y="62" width="150" height="10" fill="#c3ccd2" stroke="#5f6870" stroke-width="2"/>${[...Array(14)].map((_,i)=>`<path d="M${30+i*10} 62 l5 10" stroke="#5f6870"/>`).join('')}<path d="M18 52 L30 52 L30 82 L18 82Z M170 52 L182 52 L182 82 L170 82Z" fill="#8a949b" stroke="#5f6870" stroke-width="2"/><rect x="8" y="40" width="10" height="55" ${AH}/><rect x="182" y="40" width="10" height="55" ${AH}/>`,a:'Karşılıklı uzun kenarları içten birbirine bağlar; ıslak toprağın duvarı dışa itmesini önler.',i:'Üst tahta sırası hizasına takılır (toprak itkisini en iyi orada karşılar); dolumdan sonra somunlar yeniden sıkılır.'},
  tel:{ad:'Kemirgen teli (galvaniz)',s:`<path d="M25 30 L175 30 L175 115 L25 115Z" fill="#f2f4f5" stroke="#5f6870" stroke-width="2"/>${[...Array(12)].map((_,i)=>`<path d="M${37+i*12} 30 V115" stroke="#7d868c"/>`).join('')}${[...Array(6)].map((_,i)=>`<path d="M25 ${42+i*12} H175" stroke="#7d868c"/>`).join('')}`,a:'Tabana serilen 13 mm gözlü galvaniz tel; köstebek ve fare girişini engeller.',i:'Kenarlarını 10 cm duvara kıvırıp zımbalayın.'},
  jeotekstil:{ad:'Jeotekstil keçe',s:`<ellipse cx="45" cy="70" rx="18" ry="40" fill="#e8ece6" stroke="#6b7a6b" stroke-width="2"/><path d="M45 30 L170 30 L170 110 L45 110" fill="#e8ece6" stroke="#6b7a6b" stroke-width="2"/>${[...Array(40)].map((_,i)=>`<circle cx="${60+(i*37)%105}" cy="${38+(i*23)%66}" r="1.2" fill="#a3ad9f"/>`).join('')}<ellipse cx="45" cy="70" rx="6" ry="14" fill="#cfd6cb" stroke="#6b7a6b"/>`,a:'Su geçiren, toprağı tutan polyester keçe. Ahşabı nemden korur.',i:'Naylon kullanmayın; ahşabı terletip çürütür.'},
  kontrplak:{ad:'Su dayanıklı kontrplak',s:`<path d="M20 55 L140 35 L185 55 L65 75Z" fill="#e8cfa0" stroke="#8a6a3a" stroke-width="2"/>${[0,1,2,3,4].map(i=>`<path d="M20 ${55+i*3} L65 ${75+i*3} L185 ${55+i*3}" fill="none" stroke="${i%2?'#b8925a':'#d9b77e'}" stroke-width="3"/>`).join('')}<path d="M40 50 q40 -8 90 -12" stroke="#c9a46b" fill="none"/>`,a:'18 mm su dayanıklı (WBP) kontrplak; malzeme kasası ve vana bölmesi kapağı ile tabanı.',i:'Kenarları zımparalanıp dış cephe verniğiyle 2 kat kaplanmalı.'},
@@ -1994,7 +2007,7 @@ function sartnameBloklari(K,I,taslak){const o=H.top,M=st.meta,S=st.sulama,T=st.t
  h1(SARTNAME_BOLUM[1]);
  ['Yüklenici, işe başlamadan önce sahada ölçü kontrolü yaparak kasaların yerini idarenin kontrol teşkilatıyla birlikte işaretler.','Birim fiyatlara malzemenin temini, yükleme, nakliye, boşaltma, işçilik, montaj, sarf malzemesi, alet-edevat, artıkların sahadan kaldırılması ve yüklenici kârı dahildir.','Kullanılacak tüm malzemeler yeni, kullanılmamış ve ilgili TS/TS EN standartlarına ya da üretici teknik föylerine uygun olur. Yüklenici, istendiğinde numune ve belge sunar; numune onaylanmadan imalata geçilmez.','İş sahası kullanımdaki bir bostan alanıdır. Çalışma sırasında mevcut bitkilere, ağaçlara, sulama hatlarına ve yürüme yollarına zarar verilmez; verilen zarar yüklenici tarafından giderilir.','İş sağlığı ve güvenliği önlemlerinden ve sahanın çevresinin güvenliğinden yüklenici sorumludur. Kesici aletlerle çalışılırken alan şeritle ayrılır.'].forEach((x,i)=>li(x,i+1));
  h1(SARTNAME_BOLUM[2]);
- if(malz.includes('ahsap')){h2('Ahşap');p('Kasa tahtaları ve dikmeler, basınçlı emprenye edilmiş (toprak temasına uygun sınıf) çam keresteden olur. Tahtalarda çürük, mantar, boydan boya çatlak, gevşek budak ve 5 mm’yi aşan eğilme bulunmaz. Kesilen uçlara emprenye koruyucu sürülür. Ölçüler kesim listesindeki gibidir.')}
+ if(malz.includes('ahsap')){h2('Ahşap');p('Kasa tahtaları ve dikmeler, yerli sarıçam (Pinus sylvestris) II. sınıf keresteden olur. Kereste fırında kurutulmuş olmaz; hava kurusu olarak temin edilir ve vakum-basınç emprenyeden önce nemi %25–30’un altına inmiş olur (yaş kereste emprenyeyi içine almaz). Emprenye toprak temasına uygun sınıftadır (UC4). Tahtalarda çürük, mantar, boydan boya çatlak, gevşek budak ve 5 mm’yi aşan eğilme bulunmaz. Kesilen uçlara emprenye koruyucu sürülür. Ölçüler kesim listesindeki gibidir.')}
  if(malz.includes('kompozit')){h2('Kompozit (WPC) panel');p('Paneller dış ortama ve toprak temasına uygun, UV dayanımlı ahşap-plastik kompozitten olur. Renk ve profil idarenin onayladığı numuneye uygun olur.')}
  if(malz.includes('galvaniz')){h2('Galvaniz sac');p('Oluklu sac sıcak daldırma galvanizli olur; kesilen kenarlar kenar koruma profiliyle kapatılır. Kesik kenarlarda keskinlik ya da çapak bırakılmaz.')}
  if(malz.includes('beton')){h2('Briket ve harç');p('Bims ya da beton briketler kırıksız, ölçüleri eşit olur. Harç çimento esaslı olup derzler şaşırtmalı örülür; köşelerde sıralar birbirine bindirilir.')}
@@ -2115,7 +2128,7 @@ $('#ihPaylas').hidden=!paylasilir();
 /* ---------- Piyasa fiyatları (ajan araştırması, internet perakende, KDV dahil) ---------- */
 const PIYASA_TARIH='22.11.2026';
 const PIYASA={
- kereste:{f:12825,alt:10582,ust:15068,kdvHaric:true,b:'m³',ad:'Sarıçam kereste, II. sınıf inşaatlık — m³ (ÇŞB rayicine göre karşılaştırmalı piyasa aralığı 10.582–15.068 TL/m³, 14.12.2026)',kaynak:'Merek Yapı Mimari — kereste fiyat rehberi (ÇŞB rayiç karşılaştırmalı)',url:'https://merekyapimimari.com/en/yapi-malzemeleri-fiyatlari/kereste-fiyatlari/',not:'KDV hariç kabul edildi. Emprenye (vakum-basınç) ve kesim firesi hesapta ayrıca eklenir; Ankara depo fiyatı ±%15 farklı olabilir.'},
+ kereste:{f:12825,alt:10582,ust:15068,kdvHaric:true,b:'m³',ad:'Sarıçam kereste, II. sınıf inşaatlık, fırınlanmamış (hava kurusu) — m³ (ÇŞB rayicine göre karşılaştırmalı piyasa aralığı 10.582–15.068 TL/m³, 14.12.2026)',kaynak:'Merek Yapı Mimari — kereste fiyat rehberi (ÇŞB rayiç karşılaştırmalı)',url:'https://merekyapimimari.com/en/yapi-malzemeleri-fiyatlari/kereste-fiyatlari/',not:'KDV hariç kabul edildi. Emprenye (vakum-basınç) ve kesim firesi hesapta ayrıca eklenir; Ankara depo fiyatı ±%15 farklı olabilir.'},
  kereste2:{f:11000,b:'m³',ad:'Sarıçam tahta 5×10 ve 10×10, 3–4 m — 11.000 TL/m³',kaynak:'insaatlikkereste.com.tr (2026 kereste fiyatları)',url:'https://insaatlikkereste.com.tr/2026-kereste-fiyatlari/',not:'Karşılaştırma için; hesapta kullanılmadı.'},
  kontrplak:{f:1659,b:'m²',ad:'Sveza filmli plywood 18 mm, 125×250 cm = 5.185,35 TL',kaynak:'n11',url:'https://www.n11.com/arama?m=Sveza'},
  kosebent:{f:109.9,b:'adet',ad:'Ermo asimetrik köşebent 40×80×120 mm',kaynak:'Koçtaş',url:'https://www.koctas.com.tr/ermo-kosebent-asimetrik-90-derece/p/1000038816',not:'Projedeki ölçü bulunamadı; en yakın ürün.'},
@@ -2141,44 +2154,50 @@ function piyasaFiyat(k){const ad=k.kalem,mk=malzAnahtar(ad),txt=ad+' '+k.olcu;
  else if(mk==='tel'){const m=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*m²/),m2=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*m\b/);if(!m&&!m2)return null;const a=m?sayiTR(m[1]):sayiTR(m2[1])*sayiTR(m2[2]);ref=PIYASA.tel;carp=a;hesap=`${fmt(a,2)} m² × ${fmt(ref.f,2)} TL/m²`}
  else if(mk==='vida'){const m=txt.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+)\s*mm/);if(!m||+m[2]<80)return null;ref=PIYASA.vida;carp=1;hesap=`${fmt(ref.f,2)} TL/adet`}
  else if(mk==='dirsek'&&!/Ø16/.test(ad))return null;
- else if(mk==='kosebent'&&/60×60|30×40/.test(ad)){ref=PIYASA.kosebentK;carp=1;hesap=`${fmt(ref.f,2)} TL/adet`}
+ else if(mk==='kosebent'&&/60×60|30×40/.test(txt)){ref=PIYASA.kosebentK;carp=1;hesap=`${fmt(ref.f,2)} TL/adet`}
  else if(PIYASA[mk]){ref=PIYASA[mk];if(ref.b==='m³'){if(k.birim!=='m³')return null}else if(ref.b==='m'){if(k.birim!=='m')return null}else if(!/^(adet|takım)$/.test(k.birim))return null;carp=1;hesap=`${fmt(ref.f,2)} TL/${ref.b}`}
  if(!ref||!(carp>0))return null;
- const kdv=n0(ihaleAyar().kdv,20),dahil=ref.f*carp*(ref.kdvHaric?1+kdv/100:1);let alt=dahil*0.85,ust=dahil*1.2;
+ const kdv=n0(ihaleAyar().kdv,20),kk=ref.kdvHaric?kdv:20,dahil=ref.f*carp*(ref.kdvHaric?1+kdv/100:1);let alt=dahil*0.85,ust=dahil*1.2;
  if(agac){const e=KERESTE.emp[st.toprak.emp||'UC4']||KERESTE.emp.UC4;alt=dahil*(ref.alt/ref.f)*(e[0]/e[1]);ust=dahil*(ref.ust/ref.f)*(e[2]/e[1])}
- return{ref,dahil,haric:dahil/(1+kdv/100),hesap,alt,ust,agac}}
+ return{ref,dahil,haric:dahil/(1+kk/100),hesap,alt,ust,agac}}
 function iscilikTahmin(k){const I=PIYASA_ISCILIK,yeni=H.gr.filter(G=>G.g.durum==='yeni');
- if(/^Kasa kurulumu/.test(k.kalem)){const n=yeni.reduce((a,G)=>a+G.beds.length,0)||1,cevre=yeni.reduce((a,G)=>a+G.beds.length*2*(G.k.Ls+G.k.Vs)/100,0)/n,sa=1+0.35*cevre;return{tl:k.miktar*sa*(I.usta+I.yrd),not:`kasa başı ≈ ${fmt(sa,1)} sa usta + ${fmt(sa,1)} sa usta yardımcısı`}}
+ if(/^Kasa kurulumu/.test(k.kalem)){const n=yeni.reduce((a,G)=>a+G.beds.length,0)||1,cevre=yeni.reduce((a,G)=>a+G.beds.length*(G.k.cevre||2*(G.k.Ls+G.k.Vs))/100,0)/n,sa=1+0.35*cevre;return{tl:k.miktar*sa*(I.usta+I.yrd),not:`kasa başı ≈ ${fmt(sa,1)} sa usta + ${fmt(sa,1)} sa usta yardımcısı`}}
  if(/Damla sulama sisteminin kurulumu/.test(k.kalem)){const n=H.gr.filter(G=>G.d).reduce((a,G)=>a+G.beds.length,0),sa=3+0.3*n;return{tl:sa*(I.usta+I.yrd),not:`≈ ${fmt(sa,1)} sa usta + ${fmt(sa,1)} sa yardımcı`}}
- if(/Karışımın hazırlanması/.test(k.kalem)){const sa=2*k.miktar;return{tl:sa*I.duz,not:`≈ ${fmt(sa,1)} sa düz işçi (m³ başına 2 sa, el ile)`}}
+ if(/Karışımın hazırlanması/.test(k.kalem)){const sa=3*k.miktar;return{tl:sa*I.duz,not:`≈ ${fmt(sa,1)} sa düz işçi (m³ başına 3 sa, el ile karıştırma, taşıma, serme)`}}
  return null}
 // Kaynak bulunamayan kalemler için tahmini birim fiyatlar (KDV dahil, Aralık 2026, ±%35) — yalnız yaklaşık maliyet özetinde kullanılır
-const TAHMINI=[[/L profil.*100×100×3/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*500:null}],
+const cmBoy=k=>{const b=((k.olcu||'').match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100:null},cmAlan=k=>{const m=(k.olcu||'').match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*cm/);return m?sayiTR(m[1])*sayiTR(m[2])/1e4:null},
+ mAlan=k=>{const t=k.olcu||'',a=t.match(/(\d+(?:[.,]\d+)?)\s*m²/),b=t.match(/(\d+(?:[.,]\d+)?)\s*m?\s*×\s*(\d+(?:[.,]\d+)?)\s*m\b/);return a?sayiTR(a[1]):b?sayiTR(b[1])*sayiTR(b[2]):null},m3Ol=k=>{const m=(k.olcu||'').match(/(\d+(?:[.,]\d+)?)\s*m³/);return m?sayiTR(m[1]):null};
+const TAHMINI=[[/oluklu sac|bölme paneli/i,k=>{const a=cmAlan(k);return a?a*450:null}],[/^(Köşe profili|Ara profil)/,k=>{const b=cmBoy(k);return b?b*180:null}],[/Gergi çubuğu Ø8/i,k=>{const b=cmBoy(k);return b?b*60+20:null}],
+ [/Cıvata-somun-pul/i,()=>4],[/Üst kenar koruma profili/i,k=>{const m=(k.olcu||'').match(/(\d+(?:[.,]\d+)?)\s*m/);return m?sayiTR(m[1])*80:null}],[/briket/i,()=>35],[/^Harç/,k=>{const v=m3Ol(k);return v?v*3500:null}],[/grobeton/i,k=>{const v=m3Ol(k);return v?v*5000:null}],
+ [/yan tahta|bölme tahtası/i,k=>{const m=(k.olcu||'').match(/(\d+(?:[.,]\d+)?)\s*cm\s*·\s*(\d+(?:[.,]\d+)?)\s*cm panel/);return m?sayiTR(m[1])*sayiTR(m[2])/1e4*2300:null}],[/alüminyum ya da kompozit/i,k=>{const m=(k.olcu||'').match(/·\s*(\d+(?:[.,]\d+)?)\s*cm/);return m?sayiTR(m[1])/100*600:null}],
+ [/kapak tutamağı/i,()=>120],[/tutucu zincir/i,()=>80],[/asma kilit kulağı/i,()=>90],[/Paslanmaz vida/i,()=>4],[/Solucan gübresi/i,()=>15000],[/kum/i,k=>k.birim==='m³'?1200:null],[/L profil.*100×100×3/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*500:null}],
  [/delikli lama 40×3/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*120:null}],[/lama 30×2/i,k=>{const b=(k.olcu.match(/(\d+(?:[.,]\d+)?)\s*cm/)||[])[1];return b?sayiTR(b)/100*70:null}],
- [/köşe kapağı/i,()=>60],[/vida.*5×(40|50)|vidası 5×(40|50)/i,()=>3],[/vida/i,()=>3],[/EPDM.*100 mm/i,()=>90],[/EPDM.*40 mm/i,()=>45],
- [/jeotekstil/i,k=>{const m=k.olcu.match(/(\d+(?:[.,]\d+)?)\s*m\s*×\s*(\d+(?:[.,]\d+)?)\s*m/);return k.birim==='m²'?35:m?sayiTR(m[1])*sayiTR(m[2])*35:null}],
+ [/köşe kapağı/i,()=>60],[/vida.*5×(40|50)|vidası 5×(40|50)/i,()=>2],[/vida/i,()=>3],[/EPDM.*100 mm/i,()=>90],[/EPDM.*40 mm/i,()=>45],
+ [/jeotekstil/i,k=>{if(k.birim==='m²')return 35;const a=mAlan(k);return a?a*35:null}],
  [/menteşe/i,()=>60],[/PE ana boru Ø16/i,()=>9],[/PE ana boru Ø20/i,()=>14],[/PE ana boru Ø25/i,()=>20],[/PE ana boru Ø32/i,()=>30],[/kör boru/i,()=>7],
  [/Başlangıç conta/i,()=>12],[/Duvar geçiş contası/i,()=>10],[/koruge/i,()=>12],[/Ø16 T\b/,()=>6],[/Ø16 son tapa/i,()=>4],[/Ø(20|25|32) T\b/,()=>15],[/Ø(20|25|32) dirsek/i,()=>15],[/Ø(20|25|32) son tapa/i,()=>10],
  [/küresel vana/i,()=>120],[/Musluk adaptörü/i,()=>150],[/basınç düşürücü|regülatör/i,()=>450],[/sabitleme kazığı/i,()=>3],[/Bahçe toprağı/i,()=>1500],[/kompost/i,()=>3000],[/Pomza/i,()=>2500],[/Kum\b/i,()=>1200],[/Drenaj katmanı/i,()=>600],[/çakıl/i,()=>900]];
-function tahminiFiyat(k){for(const[r,f]of TAHMINI)if(r.test(k.kalem)){const v=f(k);if(v>0&&(k.birim!=='m³'||/toprağı|kompost|Pomza|Kum|Drenaj|çakıl/i.test(k.kalem)))return v}return null}
-function maliyetOzet(){const K=metrajKalemleri(),kdv=n0(ihaleAyar().kdv,20),KAT=['Kereste (sarıçam, emprenyeli)','Bağlantı, metal ve örtü','Damla sulama','Toprak karışımı'],T={};KAT.forEach(a=>T[a]={tl:0,alt:0,ust:0,n:0});
+function tahminiFiyat(k){for(const[r,f]of TAHMINI)if(r.test(k.kalem)){const v=f(k);if(v>0&&(k.birim!=='m³'||/toprağı|kompost|Pomza|kum|Drenaj|çakıl|gübre|Harç|grobeton/i.test(k.kalem)))return v}return null}
+function maliyetOzet(){const K=metrajKalemleri(),kdv=n0(ihaleAyar().kdv,20),KAT=[(st.toprak.emp||'UC4')==='yok'?'Kereste (sarıçam, emprenyesiz)':'Kereste (sarıçam, emprenyeli)','Bağlantı, metal ve örtü','Damla sulama','Toprak karışımı'],T={};KAT.forEach(a=>T[a]={tl:0,alt:0,ust:0,n:0});
  const fiyatsiz=[],isc=[],tahmini=[];let m3=0;
  K.forEach(k=>{const p=piyasaFiyat(k);if(p){const c=p.agac?KAT[0]:/^B/.test(k.bolum)?KAT[2]:/^C/.test(k.bolum)?KAT[3]:KAT[1],t=T[c];t.tl+=p.dahil*k.miktar;t.alt+=p.alt*k.miktar;t.ust+=p.ust*k.miktar;t.n++;
    if(p.agac){const m=(k.kalem+' '+k.olcu).match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)\s*cm/),l=(k.kalem+' '+k.olcu).replace(m?m[0]:'',' ').match(/(\d+(?:[.,]\d+)?)\s*cm/);if(m&&l)m3+=sayiTR(m[1])*sayiTR(m[2])*sayiTR(l[1])/1e6*k.miktar}return}
   const i=iscilikTahmin(k);if(i){isc.push({ad:k.kalem,tl:i.tl,not:i.not});return}const tf=tahminiFiyat(k);if(tf){const c=/^B/.test(k.bolum)?KAT[2]:/^C/.test(k.bolum)?KAT[3]:KAT[1],t=T[c],v=tf*k.miktar;t.tl+=v;t.alt+=v*0.65;t.ust+=v*1.35;t.n++;t.tah=(t.tah||0)+v;tahmini.push(k);return}fiyatsiz.push(k)});
+ {const I=PIYASA_ISCILIK,mv=H.gr.filter(G=>G.g.durum!=='yeni'),n=mv.filter(G=>G.k.mk&&G.k.mk!=='yok').reduce((a,G)=>a+G.beds.length,0),nv=mv.reduce((a,G)=>a+G.beds.length*((G.k.vanaKutu||[]).length),0);if(n||nv)isc.push({ad:'Malzeme kasası montajı (mevcut kasalara)',tl:(n*1.5+nv*0.75)*(I.usta+I.yrd),not:`${n?`${n} malzeme kasası × 1,5 sa`:''}${n&&nv?' + ':''}${nv?`${nv} vana bölmesi × 0,75 sa`:''} usta + yardımcı`})}
  const mal=KAT.reduce((a,c)=>a+T[c].tl,0),malA=KAT.reduce((a,c)=>a+T[c].alt,0),malU=KAT.reduce((a,c)=>a+T[c].ust,0),iscT=isc.reduce((a,x)=>a+x.tl,0);
  const kasa=H.gr.filter(G=>G.g.durum==='yeni').reduce((a,G)=>a+G.beds.length,0);
  return{T,KAT,mal,malA,malU,isc,iscT,iscA:iscT*0.7,iscU:iscT*1.3,top:mal+iscT,topA:malA+iscT*0.7,topU:malU+iscT*1.3,fiyatsiz,m3:m3*(1+KERESTE.fire),kasa,kdv,tahmini}}
 function maliyetHTML(rapor){const M=maliyetOzet();if(!M.mal&&!M.iscT)return'';const r=x=>fmt(Math.round(x/100)*100,0),satir=(a,t)=>`<tr><td>${a}</td><td class="s">${r(t.tl)}</td><td class="s"><small>${r(t.alt)}–${r(t.ust)}</small></td></tr>`;
  const e=st.toprak.emp||'UC4';
- return`${rapor?'<h3>Yaklaşık maliyet</h3>':''}<p style="margin:0 0 6px"><b style="font-size:1.15em">≈ ${r(M.top)} TL</b> <span class="not">(olası aralık ${r(M.topA)} – ${r(M.topU)} TL)</span>${M.kasa?`<br><span class="not">Yeni kasa başına ≈ ${r(M.top/M.kasa)} TL</span>`:''}</p>
+ return`${rapor?'<h3>Yaklaşık maliyet</h3>':''}<p style="margin:0 0 6px"><b style="font-size:1.15em">≈ ${r(M.top)} TL</b> <span class="not">(olası aralık ${r(M.topA)} – ${r(M.topU)} TL)</span>${M.kasa?`<br><span class="not">Yeni kasa başına ≈ ${r(M.top/M.kasa)} TL${M.fiyatsiz.length?` (eksik: ${M.fiyatsiz.length} kalem fiyatsız)`:''}</span>`:''}</p>
  <div class="tablo"><table><tr><th>Kalem grubu</th><th class="s">Tahmin (TL)</th><th class="s">Aralık</th></tr>
  ${M.KAT.filter(c=>M.T[c].n).map(c=>satir(c+(c===M.KAT[0]&&M.m3?` <small class="not">· ${fmt(M.m3,2)} m³ (fire dahil)</small>`:''),M.T[c])).join('')}
- <tr><td><b>Malzeme toplamı</b> <small class="not">(KDV %${fmt(M.kdv)} dahil)</small></td><td class="s"><b>${r(M.mal)}</b></td><td class="s"><small>${r(M.malA)}–${r(M.malU)}</small></td></tr>
- ${M.isc.map(x=>`<tr><td>${/^Kasa kurulumu/.test(x.ad)?'Kasa kurulumu işçiliği':/Damla sulama/.test(x.ad)?'Sulama kurulumu ve testi':/Karışım/.test(x.ad)?'Toprak karışımı hazırlama ve serme':esc(x.ad)} <small class="not">· ${esc(x.not)}</small></td><td class="s">${r(x.tl)}</td><td class="s"><small>${r(x.tl*0.7)}–${r(x.tl*1.3)}</small></td></tr>`).join('')}
+ <tr><td><b>Malzeme toplamı</b> <small class="not">(KDV dahil: kereste %${fmt(M.kdv)}, perakende fiyatlar %20)</small></td><td class="s"><b>${r(M.mal)}</b></td><td class="s"><small>${r(M.malA)}–${r(M.malU)}</small></td></tr>
+ ${M.isc.map(x=>`<tr><td>${/^Kasa kurulumu/.test(x.ad)?'Kasa kurulumu işçiliği':/Damla sulama/.test(x.ad)?'Sulama kurulumu ve testi':/Karışım/.test(x.ad)?'Toprak karışımı hazırlama ve serme':/^Malzeme kasası montajı/.test(x.ad)?'Mevcut kasalara ek montaj':esc(x.ad)} <small class="not">· ${esc(x.not)}</small></td><td class="s">${r(x.tl)}</td><td class="s"><small>${r(x.tl*0.7)}–${r(x.tl*1.3)}</small></td></tr>`).join('')}
  ${M.iscT?`<tr><td><b>İşçilik toplamı</b> <small class="not">(ÇŞB rayiç, KDV ve yüklenici kârı hariç)</small></td><td class="s"><b>${r(M.iscT)}</b></td><td class="s"><small>${r(M.iscA)}–${r(M.iscU)}</small></td></tr>`:''}
- <tr><td><b>Genel toplam</b></td><td class="s"><b>${r(M.top)}</b></td><td class="s"><b><small>${r(M.topA)}–${r(M.topU)}</small></b></td></tr></table></div>
- <p class="not" style="margin:6px 0 0">Kereste: <b>sarıçam II. sınıf ${fmt(PIYASA.kereste.f,0)} TL/m³</b> + KDV (piyasa aralığı ${fmt(PIYASA.kereste.alt,0)}–${fmt(PIYASA.kereste.ust,0)} TL/m³, ${KERESTE.tarih}), %${fmt(KERESTE.fire*100)} kesim firesi, ${e==='yok'?'emprenyesiz':`${e} vakum-basınç emprenye için ×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[1],2)} (×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[0],2)}–${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[2],2)})`}. Diğer malzemeler ${PIYASA_TARIH} perakende referansı, −%15/+%20 aralıkla. ${M.tahmini.length?`Kaynağı bulunamayan ${M.tahmini.length} kalem (galvaniz profil/lama, vida, EPDM, sulama ek parçaları, toprak bileşenleri vb.) tahmini birim fiyatla, ±%35 aralıkla eklendi; bu kalemlerin malzeme toplamındaki payı %${fmt(M.KAT.reduce((a,c)=>a+(M.T[c].tah||0),0)/Math.max(1,M.mal)*100,0)}. `:''}Hassasiyet yaklaşık <b>±%20–25</b>: kesin bedel için 3 firmadan teklif alın.${M.fiyatsiz.length?` <b>${M.fiyatsiz.length} kalem fiyatsız, toplama girmedi</b>: ${M.fiyatsiz.slice(0,4).map(k=>esc(k.kalem)).join(', ')}${M.fiyatsiz.length>4?'…':''}.`:''}</p>`}
+ <tr><td><b>Genel toplam</b> <small class="not">(malzeme KDV dahil + işçilik KDV hariç)</small></td><td class="s"><b>${r(M.top)}</b></td><td class="s"><b><small>${r(M.topA)}–${r(M.topU)}</small></b></td></tr></table></div>
+ <p class="not" style="margin:6px 0 0">${M.T[M.KAT[0]].n?'':'<span hidden>'}Kereste: <b>sarıçam II. sınıf, fırınlanmamış (hava kurusu) ${fmt(PIYASA.kereste.f,0)} TL/m³</b> + KDV (piyasa aralığı ${fmt(PIYASA.kereste.alt,0)}–${fmt(PIYASA.kereste.ust,0)} TL/m³, ${KERESTE.tarih}), %${fmt(KERESTE.fire*100)} kesim firesi, ${e==='yok'?'emprenyesiz':`${e} vakum-basınç emprenye için ×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[1],2)} (×${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[0],2)}–${fmt((KERESTE.emp[e]||KERESTE.emp.UC4)[2],2)})`}. ${M.T[M.KAT[0]].n?'':'</span>'}Diğer malzemeler ${PIYASA_TARIH} perakende referansı, −%15/+%20 aralıkla. ${M.tahmini.length?`Kaynağı bulunamayan ${M.tahmini.length} kalem (ör. ${[...new Set(M.tahmini.map(k=>k.kalem.replace(/^(Vana bölmesi|Malzeme kasası) · /,'').split(/[ (]/).slice(0,2).join(' ')))].slice(0,5).map(esc).join(', ')}) tahmini birim fiyatla, ±%35 aralıkla eklendi; bu kalemlerin malzeme toplamındaki payı %${fmt(M.KAT.reduce((a,c)=>a+(M.T[c].tah||0),0)/Math.max(1,M.mal)*100,0)}. `:''}Hassasiyet yaklaşık <b>±%20–25</b>: kesin bedel için 3 firmadan teklif alın.${M.fiyatsiz.length?` <b>${M.fiyatsiz.length} kalem fiyatsız, toplama girmedi</b>: ${M.fiyatsiz.slice(0,4).map(k=>esc(k.kalem)).join(', ')}${M.fiyatsiz.length>4?'…':''}.`:''}</p>`}
 const aramaLink=(site,q)=>({akakce:`https://www.akakce.com/arama/?q=${encodeURIComponent(q)}`,cimri:`https://www.cimri.com/arama?q=${encodeURIComponent(q)}`,google:`https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`})[site];
 const aramaMetni=k=>(k.kalem.replace(/^(Malzeme kasası|Vana bölmesi)\s*·\s*/,'')+' '+(k.olcu||'').replace(/·.*$/,'')).replace(/\s+/g,' ').trim();
 function piyasaCiz(){const K=metrajKalemleri(),I=ihaleAyar(),kdv=n0(I.kdv,20);let say=0,top=0;const kay=[];
